@@ -36,10 +36,28 @@ test('local database supports registration, authentication and occupancy', async
     assert.equal(login.body.user.role, 'member');
     const token = login.body.token;
     assert.equal((await call('/users/profile', { token })).status, 200);
+    assert.equal((await call('/attendance')).status, 401);
+    assert.equal((await call('/attendance', { token })).body.activeVisit, null);
     assert.equal((await call('/attendance/check-in', { method: 'POST', token })).status, 201);
+    assert.equal((await call('/attendance/check-in', { method: 'POST', token })).status, 400);
+    assert.ok((await call('/attendance', { token })).body.activeVisit);
     assert.equal((await call('/availability')).body.currentOccupancy, 1);
     assert.equal((await call('/attendance/check-out', { method: 'POST', token })).status, 200);
     assert.equal((await call('/availability')).body.currentOccupancy, 0);
+    assert.equal((await call('/attendance', { token })).body.activeVisit, null);
+    assert.ok((await call('/attendance', { token })).body.visits[0].check_out);
+    assert.equal((await call('/progress', { method:'POST', body:{weight:70} })).status, 401);
+    assert.equal((await call('/progress', { method:'POST', token, body:{weight:"bad"} })).status, 400);
+    assert.equal((await call('/progress', { method:'POST', token, body:{} })).status, 400);
+    const recorded = await call('/progress', { method:'POST', token, body:{weight:72.5, workout_score:82} });
+    assert.equal(recorded.status, 201);
+    assert.equal(recorded.body.progress.weight, 72.5);
+    assert.equal((await call('/progress', { token })).body.progress.length, 1);
+    const other = {...credentials,email:'other@example.test'};
+    await call('/users/register',{method:'POST',body:other});
+    const second = await call('/users/login',{method:'POST',body:other});
+    assert.equal((await call('/progress',{token:second.body.token})).body.progress.length,0);
+    assert.equal((await call('/attendance',{token:second.body.token})).body.visits.length,0);
   } finally {
     await new Promise(resolve => server.close(resolve));
     await fs.rm(dir, { recursive: true, force: true });

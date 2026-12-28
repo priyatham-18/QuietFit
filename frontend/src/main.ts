@@ -6,6 +6,8 @@ import { brand, icon, esc, fmtDate, numberValue as num } from "./ui";
 type Availability = { maxCapacity: number; currentOccupancy: number; availableSpots: number; occupancyPercentage: number; status: string };
 type Workout = { id: number; name: string; description?: string; difficulty?: string; duration_minutes?: number; calories_burned?: number };
 type Progress = { id: number; weight?: number | null; bmi?: number | null; body_fat?: number | null; waist_cm?: number | null; chest_cm?: number | null; workout_score?: number | null; recorded_at: string };
+type Visit = { id:number; check_in:string; check_out:string|null };
+type Attendance = { activeVisit:Visit|null; visits:Visit[] };
 type Diet = { plan_name: string; daily_calories?: number; protein_grams?: number; carbs_grams?: number; fats_grams?: number; dietary_preference?: string; description?: string };
 type Membership = { membership_type: string; start_date: string; end_date: string; status: string };
 type Resource<T> = { data: T | null; status: "idle"|"loading"|"ready"|"empty"|"error"; message: string };
@@ -13,12 +15,14 @@ const resource = <T>(): Resource<T> => ({ data:null, status:"idle", message:"" }
 const availability = resource<Availability>();
 const workouts = resource<Workout[]>();
 const progress = resource<Progress[]>();
+const attendance = resource<Attendance>();
+let attendanceBusy = false;
 const diet = resource<Diet>();
 const membership = resource<Membership>();
 const profile = resource<User>();
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const pages = [
-  ["dashboard","Overview"], ["workouts","Workouts"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
+  ["dashboard","Overview"], ["attendance","Gym visits"], ["workouts","Workouts"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
 ] as const;
 type Page = typeof pages[number][0];
 let activeRoute = "";
@@ -120,6 +124,9 @@ function loadProgress(force=false) {
     return Array.isArray(data.progress) ? data.progress : [];
   }, true, force);
 }
+function loadAttendance(force=false) {
+  return load(attendance, () => api<Attendance>("/attendance", {}, true), true, force);
+}
 function loadDiet(force=false) {
   return load(diet, async () => (await api<{dietPlan:Diet}>("/diet", {}, true)).dietPlan, true, force);
 }
@@ -175,7 +182,23 @@ function shell(active:Page) {
       <div class="apptop-actions"><form class="searchbox" id="global-search">${icon("search")}<input name="search" placeholder="Search workouts" aria-label="Search workouts" autocomplete="off"></form><a href="#profile" class="avatar mini-avatar" aria-label="Profile">${esc(user.name.charAt(0).toUpperCase()||"Q")}</a></div></header>
     <main class="content" id="page-body">${renderPage(active)}</main></div>
     <div class="mobile-drawer" id="drawer"><div class="mobile-drawer-inner"><div class="between">${brand()}<button class="mobile-menu" data-action="close-menu" aria-label="Close navigation">${icon("close")}</button></div><nav class="side-nav">${navLinks(active)}</nav><a href="#home" class="side-link">${icon("home")} Website</a><button class="side-link" data-action="logout">${icon("logout")} Sign out</button></div></div></div>
-    <dialog class="workout-dialog" id="workout-dialog"><div id="workout-detail"></div></dialog>`;
+    <dialog class="workout-dialog" id="workout-dialog"><div id="workout-detail"></div></dialog>
+    <dialog class="workout-dialog measurement-dialog" id="progress-dialog" aria-labelledby="measurement-title">
+      <div class="between"><h2 id="measurement-title">Log your progress</h2><button class="btn btn-ghost small-btn" aria-label="Close measurement form" data-action="close-progress">${icon("close")}</button></div>
+      <p class="detail-description">Enter the measurements you want to record. Leave other fields blank.</p>
+      <form id="measurement-form">
+        <div class="measurement-fields">
+          <label class="field">Weight (kg)<input name="weight" type="number" min="1" max="1000" step="0.1" placeholder="Optional"></label>
+          <label class="field">BMI<input name="bmi" type="number" min="1" max="150" step="0.1" placeholder="Optional"></label>
+          <label class="field">Body fat (%)<input name="body_fat" type="number" min="0" max="100" step="0.1" placeholder="Optional"></label>
+          <label class="field">Waist (cm)<input name="waist_cm" type="number" min="1" max="500" step="0.1" placeholder="Optional"></label>
+          <label class="field">Chest (cm)<input name="chest_cm" type="number" min="1" max="500" step="0.1" placeholder="Optional"></label>
+          <label class="field">Workout score (0–100)<input name="workout_score" type="number" min="0" max="100" step="1" placeholder="Optional"></label>
+        </div>
+        <p class="auth-message" id="measurement-message" role="status"></p>
+        <button class="btn btn-primary" type="submit" id="save-measurement">Save measurements</button>
+      </form>
+    </dialog>`;
 }
 const intro = (title:string, subtitle:string, extra="") => `<div class="page-intro"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${extra}</div>`;
 function occupancyPanel() {
@@ -186,6 +209,51 @@ function occupancyPanel() {
     <div class="schedule-call" style="margin-top:18px">${icon("clock")}<div><b>${esc(statusText(data.status))} right now</b><span>Updated ${updatedAt?.toLocaleTimeString("en-IN",{hour:"numeric", minute:"2-digit"}) || "just now"}</span></div></div>`;
   });
   return `<article class="card"><div class="card-head"><div><h3>Gym occupancy</h3><p>Current gym availability</p></div><button class="btn btn-ghost small-btn" data-action="refresh-availability" aria-label="Refresh gym occupancy">${icon("refresh")}</button></div>${detail}</article>`;
+}
+function visitDate(value:string) {
+  return new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value) ? value.replace(" ","T")+"Z" : value);
+}
+function visitTime(value:string) {
+  const date = visitDate(value);
+  return Number.isNaN(date.valueOf()) ? "—" : date.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+}
+function visitMinutes(visit:Visit) {
+  if (!visit.check_out) return null;
+  const minutes = Math.round((visitDate(visit.check_out).valueOf()-visitDate(visit.check_in).valueOf())/60000);
+  return Number.isFinite(minutes) && minutes>=0?minutes:null;
+}
+function attendancePanel() {
+  return `<article class="card visit-card"><div class="card-head"><div><h3>Gym check-in</h3><p>Your visit status</p></div><a class="text-action" href="#attendance">Visit history</a></div>
+    ${showResource(attendance,"visit status","refresh-attendance",data=>{
+      const active=data.activeVisit;
+      return `<div class="visit-status"><div class="visit-symbol ${active?"checked-in":""}">${icon(active?"check":"calendar")}</div><div><h3>${active?"You're checked in":"Ready for your next session?"}</h3><p>${active?"Checked in "+esc(visitTime(active.check_in)):"Check in when you arrive at the gym."}</p></div></div>
+      <button class="btn ${active?"btn-secondary":"btn-primary"} visit-action" data-action="${active?"check-out":"check-in"}" ${attendanceBusy?"disabled":""}>${icon(active?"logout":"check")} ${attendanceBusy?"Updating…":active?"Check out":"Check in"}</button>`;
+    })}</article>`;
+}
+function attendancePage() {
+  const visits=attendance.data?.visits||[];
+  const completed=visits.filter(v=>v.check_out);
+  const mins=completed.map(visitMinutes).filter((v):v is number=>v!==null);
+  const total=mins.reduce((sum,n)=>sum+n,0);
+  return intro("Gym visits","Check in when you arrive and review your recent visits.",`<button class="btn btn-ghost small-btn" data-action="refresh-attendance">${icon("refresh")} Refresh</button>`)+
+    `<div class="dash-overview">${attendancePanel()}${occupancyPanel()}</div>
+    <div class="metrics visit-metrics">${metric("calendar","Recent visits",attendance.data?String(visits.length):"—","Up to 30 latest visits")}${metric("check","Completed visits",attendance.data?String(completed.length):"—","In recent history")}${metric("clock","Gym time",attendance.data?Math.floor(total/60)+"h "+total%60+"m":"—","Completed recent visits")}</div>
+    <article class="card"><div class="card-head"><div><h3>Visit history</h3><p>Your last 30 visits</p></div></div>${showResource(attendance,"visits","refresh-attendance",data=>data.visits.length?data.visits.map(v=>`<div class="record-row visit-record"><div class="row-main"><div class="tile-icon">${icon(v.check_out?"check":"clock")}</div><div><b>${esc(visitTime(v.check_in))}</b><small>${v.check_out?"Checked out "+esc(visitTime(v.check_out)):"Currently checked in"}</small></div></div><span class="tag">${v.check_out?(visitMinutes(v)??"—")+" min":"Active"}</span></div>`).join(""):emptyBlock("No visits yet","Your check-ins will appear here."))}</article>`;
+}
+async function updateAttendance(action:"check-in"|"check-out") {
+  if (attendanceBusy) return;
+  attendanceBusy=true; refreshContent();
+  try {
+    const result=await api<{message:string}>("/attendance/"+action,{method:"POST"},true);
+    toast(result.message);
+  } catch(error) {
+    if(error instanceof ApiError && error.status===401) { authLost(); return; }
+    toast(error instanceof Error?error.message:"Unable to update your visit.");
+  } finally {
+    attendanceBusy=false;
+    await Promise.all([loadAttendance(true),loadAvailability(true)]);
+    refreshContent();
+  }
 }
 function sortedProgress(data:Progress[]) { return [...data].sort((a,b)=>new Date(b.recorded_at).valueOf()-new Date(a.recorded_at).valueOf()); }
 function latestProgress() { return progress.data?.length ? sortedProgress(progress.data)[0] : null; }
@@ -209,7 +277,8 @@ function dashboard() {
   return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"See your gym activity, training and progress at a glance.",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
     <div class="dash-banner"><div><div class="eyebrow">Plan your next session</div><h2>Train on your terms.</h2><p>${esc(occupancyLine)}</p><a href="#workouts" class="btn btn-primary">Explore workouts</a></div></div>
     <div class="metrics">${metric("scale","Body weight",latest?num(latest.weight,1)+" kg":"—","Latest recorded measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest recorded measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest recorded measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest recorded score")}</div>
-    <div class="dash-overview">${occupancyPanel()}<article class="card"><div class="card-head"><div><h3>Weight history</h3><p>Based on your recorded check-ins</p></div><a href="#progress" class="text-action">View progress</a></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article></div>
+    <div class="dash-overview">${attendancePanel()}${occupancyPanel()}</div>
+    <div class="dash-overview"><article class="card"><div class="card-head"><div><h3>Weight history</h3><p>Based on your recorded check-ins</p></div><a href="#progress" class="text-action">View progress</a></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article><article class="card progress-quick"><div class="tile-icon">${icon("progress")}</div><h3>Record your progress</h3><p>Save today’s measurements and see them in your history.</p><button class="btn btn-primary" data-action="open-progress">Log measurements</button></article></div>
     <div class="dash-lower"><article class="card"><div class="card-head"><h3>Workout library</h3><a class="text-action" href="#workouts">View all</a></div>${showResource(workouts,"workouts","refresh-workouts",data=>data.length?data.slice(0,3).map(w=>`<div class="workout-row"><div class="row-main"><div class="tile-icon">${icon("workouts")}</div><div><b>${esc(w.name)}</b><small>${esc(w.difficulty || "Workout")} · ${num(w.duration_minutes)} min</small></div></div><button class="btn btn-ghost small-btn" data-action="open-workout" data-id="${esc(w.id)}">View</button></div>`).join(""):emptyBlock("No workouts yet","Available workouts will appear here."))}</article>
     <article class="card"><div class="card-head"><h3>Recent check-ins</h3><a href="#progress" class="text-action">View history</a></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d,3))}</article></div>`;
 }
@@ -229,7 +298,7 @@ function workoutsPage() {
 }
 function progressPage() {
   const latest=latestProgress();
-  return intro("Your progress","Review your recorded measurements and personal history.",`<button class="btn btn-ghost small-btn" data-action="refresh-progress">${icon("refresh")} Refresh</button>`) + `
+  return intro("Your progress","Record measurements and review your personal history.",`<button class="btn btn-primary" data-action="open-progress">${icon("progress")} Log measurements</button>`) + `
     <div class="metrics">${metric("scale","Weight",latest?num(latest.weight,1)+" kg":"—","Latest measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest score")}</div>
     <article class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Weight history</h3><p>Latest check-ins</p></div><span class="tag">${latest?esc(fmtDate(latest.recorded_at)):"No records"}</span></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article>
     <div class="dash-lower"><article class="card"><div class="card-head"><h3>Body measurements</h3></div><div class="record-row"><span class="tiny">Waist</span><strong>${latest?num(latest.waist_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Chest</span><strong>${latest?num(latest.chest_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Last recorded</span><strong>${latest?esc(fmtDate(latest.recorded_at)):"—"}</strong></div></article>
@@ -249,12 +318,13 @@ function profilePage() {
     <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
 }
 function renderPage(page:Page) {
-  const renderers:Record<Page,()=>string>={dashboard,workouts:workoutsPage,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
+  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
   return renderers[page]();
 }
 function startLoads(route:string) {
   if (route==="home") void loadAvailability();
-  if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); }
+  if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); void loadAttendance(); }
+  if (route==="attendance") { void loadAvailability(); void loadAttendance(); }
   if (route==="workouts") void loadWorkouts();
   if (route==="progress") void loadProgress();
   if (route==="nutrition") void loadDiet();
@@ -311,6 +381,11 @@ document.addEventListener("click", e=>{
     case "menu":document.querySelector("#drawer")?.classList.add("open");break;
     case "close-menu":document.querySelector("#drawer")?.classList.remove("open");break;
     case "refresh-availability":void loadAvailability(true);break;
+    case "refresh-attendance":void loadAttendance(true);break;
+    case "check-in":void updateAttendance("check-in");break;
+    case "check-out":void updateAttendance("check-out");break;
+    case "open-progress":document.querySelector<HTMLDialogElement>("#progress-dialog")?.showModal();break;
+    case "close-progress":document.querySelector<HTMLDialogElement>("#progress-dialog")?.close();break;
     case "refresh-workouts":void loadWorkouts(true);break;
     case "refresh-progress":void loadProgress(true);break;
     case "refresh-diet":void loadDiet(true);break;
@@ -333,8 +408,32 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("submit",e=>{
   const form=e.target as HTMLFormElement;
+  if(form.id==="measurement-form"){
+    e.preventDefault();
+    void saveMeasurements(form);
+    return;
+  }
   if(form.id==="global-search"){e.preventDefault();workoutSearch=String(new FormData(form).get("search")||"");workoutFilter="all";if(activeRoute==="workouts")refreshContent();else location.hash="workouts";}
 });
+async function saveMeasurements(form:HTMLFormElement) {
+  const button=form.querySelector<HTMLButtonElement>("#save-measurement")!;
+  const message=form.querySelector<HTMLElement>("#measurement-message")!;
+  if (button.disabled) return;
+  const payload:Record<string,number>={};
+  for(const [key,value] of new FormData(form)) if(String(value).trim()!=="") payload[key]=Number(value);
+  if(!Object.keys(payload).length){message.textContent="Enter at least one measurement.";return;}
+  button.disabled=true; button.textContent="Saving…"; message.textContent="";
+  try {
+    await api("/progress",{method:"POST",body:JSON.stringify(payload)},true);
+    form.reset();
+    document.querySelector<HTMLDialogElement>("#progress-dialog")?.close();
+    toast("Measurements saved.");
+    await loadProgress(true);
+  } catch(error){
+    if(error instanceof ApiError && error.status===401){authLost();return;}
+    message.textContent=error instanceof Error?error.message:"Unable to save measurements.";
+  } finally {button.disabled=false;button.textContent="Save measurements";}
+}
 window.addEventListener("hashchange",()=>{render();window.scrollTo({top:0,behavior:"instant"});});
-setInterval(()=>{if(activeRoute==="home"||activeRoute==="dashboard")void loadAvailability(true);},30000);
+setInterval(()=>{if(activeRoute==="home"||activeRoute==="dashboard"||activeRoute==="attendance")void loadAvailability(true);},30000);
 render();

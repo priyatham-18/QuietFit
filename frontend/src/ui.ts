@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  attendance:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
   dashboard:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
   workouts:'<path d="M6 8v8m12-8v8M3 10v4m18-4v4M6 12h12M8 6h2v12H8zm6 0h2v12h-2z"/>',
   progress:'<path d="M4 19V5m0 14h16M7 15l4-5 4 3 5-7"/>',
