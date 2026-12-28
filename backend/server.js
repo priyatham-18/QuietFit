@@ -45,6 +45,7 @@ app.get("/api/health", async (req, res) => {
     status: ready ? "ready" : "unavailable",
     database,
     databaseMode: db.mode,
+    ...(database === "unavailable" ? { diagnostic: db.failureReason() || "database_unavailable" } : {}),
     authentication: jwtConfigured ? "configured" : "unconfigured"
   });
 });

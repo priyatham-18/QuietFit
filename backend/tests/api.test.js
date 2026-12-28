@@ -76,3 +76,19 @@ test('Vercel without hosted db fails safely instead of creating an ephemeral dat
   } });
   assert.equal(result.status, 0, result.stderr.toString());
 });
+
+test('production detects a loopback MySQL host without leaking credentials', () => {
+  const result = spawnSync(process.execPath, ['-e', `
+    const db = require('./config/db');
+    db.ready().then(() => process.exit(1), () => {
+      if (db.failureReason() !== 'local_database_address') process.exit(2);
+      process.exit(0);
+    });
+  `], { cwd: path.resolve(__dirname, '..'), env: {
+    ...process.env, VERCEL: '1', DB_MODE: 'mysql', MYSQL_URL: '',
+    DB_HOST: 'localhost', DB_USER: 'test', DB_NAME: 'test',
+    DB_PASSWORD: 'never-log-this-test-password'
+  } });
+  assert.equal(result.status, 0, result.stderr.toString());
+  assert.ok(!result.stderr.toString().includes('never-log-this-test-password'));
+});

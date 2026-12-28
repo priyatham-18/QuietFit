@@ -8,6 +8,23 @@ const hasMySQL = Boolean(process.env.MYSQL_URL ||
 const mode = (process.env.DB_MODE || (hasMySQL ? 'mysql' : onVercel ? 'unconfigured' : 'sqlite')).toLowerCase();
 let queryRaw;
 let readyPromise;
+let lastFailure = null;
+
+function configError(code) {
+  return Object.assign(new Error("Database configuration is invalid"), {code});
+}
+
+function failureReason(error) {
+  const code = error?.code || "";
+  if (code === "DB_LOCAL_HOST") return "local_database_address";
+  if (["DB_NOT_CONFIGURED", "DB_INVALID_SETTINGS", "DB_UNSUPPORTED_MODE", "ERR_INVALID_URL"].includes(code)) return "invalid_database_configuration";
+  if (["ER_ACCESS_DENIED_ERROR", "ER_DBACCESS_DENIED_ERROR"].includes(code)) return "database_access_denied";
+  if (["ER_BAD_DB_ERROR", "ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"].includes(code)) return "database_schema_missing";
+  if (["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ETIMEDOUT", "EHOSTUNREACH", "ENETUNREACH"].includes(code)) return "database_unreachable";
+  if (["HANDSHAKE_SSL_ERROR", "HANDSHAKE_NO_SSL_SUPPORT", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "SELF_SIGNED_CERT_IN_CHAIN", "DEPTH_ZERO_SELF_SIGNED_CERT", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID"].includes(code)) return "database_tls_failed";
+  return "database_initialization_failed";
+}
+
 
 async function sqliteQuery() {
   // Load the native SQLite dependency only when it is actually needed.
@@ -29,11 +46,11 @@ async function sqliteQuery() {
 }
 
 function mysqlQuery() {
-  if (!hasMySQL) throw new Error('Hosted MySQL connection settings are missing');
+  if (!hasMySQL) throw configError('DB_NOT_CONFIGURED');
   const mysql = require('mysql2/promise');
   const options = process.env.MYSQL_URL ? (() => {
     const url = new URL(process.env.MYSQL_URL);
-    if (url.protocol !== 'mysql:') throw new Error('MYSQL_URL must use mysql://');
+    if (url.protocol !== 'mysql:') throw configError('DB_INVALID_SETTINGS');
     return { host: url.hostname, port: Number(url.port || 3306),
       user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
       database: decodeURIComponent(url.pathname.slice(1)) };
@@ -44,8 +61,13 @@ function mysqlQuery() {
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
   };
-  if (onVercel && ['localhost', '127.0.0.1', '::1'].includes(options.host)) {
-    throw new Error('A hosted database is required on Vercel');
+  options.host = String(options.host || '').trim();
+  if (!options.host || !options.user || !options.database || !Number.isInteger(options.port) || options.port < 1 || options.port > 65535) {
+    throw configError('DB_INVALID_SETTINGS');
+  }
+  const host = options.host.toLowerCase().replace(/\.$/, '');
+  if (onVercel && (/^127\./.test(host) || ['localhost', '::1', '[::1]', '0.0.0.0'].includes(host))) {
+    throw configError('DB_LOCAL_HOST');
   }
   const pool = mysql.createPool({
     ...options,
@@ -67,12 +89,12 @@ function mysqlQuery() {
 
 async function initialize() {
   if (mode === 'unconfigured' || (mode === 'sqlite' && onVercel)) {
-    throw new Error('Configure a hosted database for Vercel. Local SQLite is only supported in development.');
+    throw configError('DB_NOT_CONFIGURED');
   }
   if (!queryRaw) {
     if (mode === 'sqlite') queryRaw = await sqliteQuery();
     else if (mode === 'mysql') queryRaw = mysqlQuery();
-    else throw new Error('Unsupported DB_MODE');
+    else throw configError('DB_UNSUPPORTED_MODE');
   }
   await queryRaw('SELECT 1');
   // Local databases initialize automatically. Production initialization can be
@@ -94,10 +116,11 @@ async function initialize() {
 
 function ready() {
   if (!readyPromise) {
-    readyPromise = initialize().catch(error => {
+    readyPromise = initialize().then(() => { lastFailure = null; }).catch(error => {
       readyPromise = undefined;
-      // Avoid logging connection strings, database contents, or credentials.
-      console.error('QuietFit database initialization failed:', error.code || error.name);
+      lastFailure = failureReason(error);
+      // Log only an allowlisted, non-secret category.
+      console.error('QuietFit database initialization failed:', lastFailure);
       throw error;
     });
   }
@@ -107,6 +130,7 @@ function ready() {
 module.exports = {
   mode,
   ready,
+  failureReason: () => lastFailure,
   async health() {
     await ready();
     await queryRaw('SELECT 1');
