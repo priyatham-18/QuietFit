@@ -17,13 +17,13 @@ const checkIn = async (req, res) => {
         }
 
         await db.promise().query(
-            "INSERT INTO attendance (user_id, check_in) VALUES (?, datetime('now'))",
+            "INSERT INTO attendance (user_id, check_in) VALUES (?, CURRENT_TIMESTAMP)",
             [userId]
         );
 
         // Update current occupancy
         await db.promise().query(
-            "UPDATE gym_capacity SET current_occupancy = current_occupancy + 1 ORDER BY id DESC LIMIT 1"
+            "UPDATE gym_capacity SET current_occupancy = current_occupancy + 1 WHERE id = (SELECT capacity.id FROM (SELECT id FROM gym_capacity ORDER BY id DESC LIMIT 1) AS capacity)"
         );
 
         res.status(201).json({
@@ -55,13 +55,13 @@ const checkOut = async (req, res) => {
         }
 
         await db.promise().query(
-            "UPDATE attendance SET check_out = datetime('now') WHERE id = ?",
+            "UPDATE attendance SET check_out = CURRENT_TIMESTAMP WHERE id = ?",
             [attendance[0].id]
         );
 
         // Update current occupancy
         await db.promise().query(
-            "UPDATE gym_capacity SET current_occupancy = CASE WHEN current_occupancy - 1 > 0 THEN current_occupancy - 1 ELSE 0 END ORDER BY id DESC LIMIT 1"
+            "UPDATE gym_capacity SET current_occupancy = CASE WHEN current_occupancy - 1 > 0 THEN current_occupancy - 1 ELSE 0 END WHERE id = (SELECT capacity.id FROM (SELECT id FROM gym_capacity ORDER BY id DESC LIMIT 1) AS capacity)"
         );
 
         res.status(200).json({

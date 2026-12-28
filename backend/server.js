@@ -30,6 +30,41 @@ app.use(cors());
 
 app.use(express.json());
 
+app.get("/api/health", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const jwtConfigured = Boolean(process.env.JWT_SECRET);
+  let database = "unavailable";
+  try {
+    await db.health();
+    database = "ready";
+  } catch {
+    // The public health endpoint intentionally does not expose internal errors.
+  }
+  const ready = database === "ready" && jwtConfigured;
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "unavailable",
+    database,
+    databaseMode: db.mode,
+    authentication: jwtConfigured ? "configured" : "unconfigured"
+  });
+});
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await db.ready();
+    next();
+  } catch {
+    res.status(503).json({ message: "QuietFit is temporarily unavailable while the database connection is restored." });
+  }
+});
+
+app.use("/api/users", (req, res, next) => {
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({ message: "Sign-in is temporarily unavailable. Please try again later." });
+  }
+  next();
+});
+
 app.use("/api/users", userRoutes);
 
 app.use("/api/availability", availabilityRoutes);
@@ -54,8 +89,12 @@ app.get("/", (req, res) => {
   res.send("QuietFit Backend is running!");
 });
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`QuietFit server running on http://localhost:${PORT}`);
-});
+if (require.main === module && !process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`QuietFit server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

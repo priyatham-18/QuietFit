@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password } = req.body;
 
         if (!name || !email || !password) {
             return res.status(400).json({
@@ -25,7 +25,7 @@ const registerUser = async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        const userRole = role || "member";
+        const userRole = "member";
 
         const [result] = await db.promise().query(
             "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)",
@@ -38,7 +38,7 @@ const registerUser = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Registration error:", error);
+        console.error("Registration error:", error.code || error.name);
 
         res.status(500).json({
             message: "Server error"
@@ -104,7 +104,7 @@ const loginUser = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Login error:", error);
+        console.error("Login error:", error.code || error.name);
 
         res.status(500).json({
             message: "Server error"

@@ -1,4 +1,4 @@
-import { api, saveSession, type LoginResult } from "./api";
+import { api, ApiError, saveSession, type LoginResult } from "./api";
 import { brand, icon } from "./ui";
 
 export function showLogin(register = false) {
@@ -65,7 +65,9 @@ export function showLogin(register = false) {
     } catch (error) {
       message.textContent = registered
         ? "Account created, but automatic sign-in failed. Please sign in using your new account."
-        : error instanceof Error ? error.message : "Unable to connect to QuietFit.";
+        : error instanceof ApiError && error.status >= 500
+          ? "QuietFit is temporarily unavailable. Please try again shortly."
+          : error instanceof Error ? error.message : "Unable to connect to QuietFit.";
       if (registered) {
         button.textContent = "Sign in";
         button.disabled = false;

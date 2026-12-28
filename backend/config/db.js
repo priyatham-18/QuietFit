@@ -1,180 +1,120 @@
 require('dotenv').config();
-console.log('DB.JS LOADED: SQLite version');
-const sqlite3 = require('sqlite3').verbose();
-const path = require('path');
+const path = require('node:path');
+const { sqliteTables, mysqlTables } = require('./schema');
 
-// Database file path (in project root)
-const dbPath = path.resolve(__dirname, '..', 'quietfit.db');
-const sqliteDb = new sqlite3.Database(dbPath);
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+const hasMySQL = Boolean(process.env.MYSQL_URL ||
+  (process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME));
+const mode = (process.env.DB_MODE || (hasMySQL ? 'mysql' : onVercel ? 'unconfigured' : 'sqlite')).toLowerCase();
+let queryRaw;
+let readyPromise;
 
-// Wrapper to mimic mysql2 pool promise interface
-const pool = {
-  promise: () => ({
-    query: (sql, params = []) => {
-      console.log('DB.JS QUERY CALLED:', sql);
-      return new Promise((resolve, reject) => {
-        // Determine if it's a SELECT query (returns rows) or otherwise
-        const isSelect = /^\s*select/i.test(sql);
-        if (isSelect) {
-          sqliteDb.all(sql, params, (err, rows) => {
-            if (err) {
-              reject(err);
-            } else {
-              // mysql2 returns [rows, fields]; we mimic with rows and empty fields array
-              resolve([rows, []]);
-            }
-          });
-        } else {
-          sqliteDb.run(sql, params, function(err) {
-            if (err) {
-              reject(err);
-            } else {
-              // For INSERT/UPDATE/DELETE, return info about changes
-              // mysql2: [{"affectedRows": 1, "insertId": 1, ...}, []]
-              const result = {
-                changedRows: this.changes,
-                insertId: this.lastID
-              };
-              resolve([result, []]);
-            }
-          });
-        }
+async function sqliteQuery() {
+  // Load the native SQLite dependency only when it is actually needed.
+  const sqlite3 = require('sqlite3');
+  const dbPath = process.env.SQLITE_PATH || path.resolve(__dirname, '..', 'quietfit.db');
+  const connection = await new Promise((resolve, reject) => {
+    const db = new sqlite3.Database(dbPath, err => err ? reject(err) : resolve(db));
+  });
+  return (sql, params = []) => new Promise((resolve, reject) => {
+    if (/^\s*SELECT\b/i.test(sql)) {
+      connection.all(sql, params, (err, rows) => err ? reject(err) : resolve([rows, []]));
+    } else {
+      connection.run(sql, params, function (err) {
+        if (err) return reject(err);
+        resolve([{ affectedRows: this.changes, changedRows: this.changes, insertId: this.lastID }, []]);
       });
+    }
+  });
+}
+
+function mysqlQuery() {
+  if (!hasMySQL) throw new Error('Hosted MySQL connection settings are missing');
+  const mysql = require('mysql2/promise');
+  const options = process.env.MYSQL_URL ? (() => {
+    const url = new URL(process.env.MYSQL_URL);
+    if (url.protocol !== 'mysql:') throw new Error('MYSQL_URL must use mysql://');
+    return { host: url.hostname, port: Number(url.port || 3306),
+      user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
+      database: decodeURIComponent(url.pathname.slice(1)) };
+  })() : {
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+  };
+  if (onVercel && ['localhost', '127.0.0.1', '::1'].includes(options.host)) {
+    throw new Error('A hosted database is required on Vercel');
+  }
+  const pool = mysql.createPool({
+    ...options,
+    // Require verified TLS by default for remote production connections.
+    ...(onVercel || process.env.DB_SSL === 'true' ? {
+      ssl: {
+        rejectUnauthorized: true,
+        ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {})
+      }
+    } : {}),
+    connectionLimit: 3,
+    connectTimeout: 5000,
+    waitForConnections: true,
+    queueLimit: 20,
+    timezone: 'Z',
+  });
+  return (sql, params = []) => pool.query(sql, params);
+}
+
+async function initialize() {
+  if (mode === 'unconfigured' || (mode === 'sqlite' && onVercel)) {
+    throw new Error('Configure a hosted database for Vercel. Local SQLite is only supported in development.');
+  }
+  if (!queryRaw) {
+    if (mode === 'sqlite') queryRaw = await sqliteQuery();
+    else if (mode === 'mysql') queryRaw = mysqlQuery();
+    else throw new Error('Unsupported DB_MODE');
+  }
+  await queryRaw('SELECT 1');
+  // Local databases initialize automatically. Production initialization can be
+  // enabled explicitly on a new database. Never overwrite existing records.
+  if (mode === 'sqlite' || process.env.DB_AUTO_INIT === 'true') {
+    for (const sql of mode === 'mysql' ? mysqlTables : sqliteTables) await queryRaw(sql);
+    if (mode === 'sqlite') {
+      await queryRaw('INSERT INTO gym_capacity (max_capacity) SELECT 100 WHERE NOT EXISTS (SELECT 1 FROM gym_capacity)');
+    }
+  }
+  // Check the tables needed by the live login and landing page.
+  for (const sql of [
+    'SELECT id, email, password, role FROM users LIMIT 0',
+    'SELECT id, max_capacity FROM gym_capacity LIMIT 0',
+    'SELECT id, check_out FROM attendance LIMIT 0',
+    'SELECT id, name, duration_minutes, calories_burned FROM workouts LIMIT 0'
+  ]) await queryRaw(sql);
+}
+
+function ready() {
+  if (!readyPromise) {
+    readyPromise = initialize().catch(error => {
+      readyPromise = undefined;
+      // Avoid logging connection strings, database contents, or credentials.
+      console.error('QuietFit database initialization failed:', error.code || error.name);
+      throw error;
+    });
+  }
+  return readyPromise;
+}
+
+module.exports = {
+  mode,
+  ready,
+  async health() {
+    await ready();
+    await queryRaw('SELECT 1');
+  },
+  promise: () => ({
+    async query(sql, params = []) {
+      await ready();
+      return queryRaw(sql, params);
     }
   })
 };
-
-// Initialize database tables
-async function initializeTables() {
-  console.log('INITIALIZING TABLES');
-  const tables = [
-    // Users table
-    `CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      email TEXT UNIQUE NOT NULL,
-      password TEXT NOT NULL,
-      role TEXT DEFAULT 'member',
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`,
-
-    // Workouts table
-    `CREATE TABLE IF NOT EXISTS workouts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      description TEXT,
-      difficulty TEXT,
-      duration_minutes INTEGER,
-      calories_burned INTEGER
-    )`,
-
-    // Progress table
-    `CREATE TABLE IF NOT EXISTS progress (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      member_id INTEGER NOT NULL,
-      weight REAL,
-      body_fat REAL,
-      bmi REAL,
-      waist_cm REAL,
-      chest_cm REAL,
-      workout_score INTEGER,
-      recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (member_id) REFERENCES users(id)
-    )`,
-
-    // Diet plans table
-    `CREATE TABLE IF NOT EXISTS diet_plans (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      member_id INTEGER NOT NULL,
-      plan_name TEXT,
-      daily_calories INTEGER,
-      protein_grams INTEGER,
-      carbs_grams INTEGER,
-      fats_grams INTEGER,
-      dietary_preference TEXT,
-      description TEXT,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (member_id) REFERENCES users(id)
-    )`,
-
-    // Gym capacity table (for attendance)
-    `CREATE TABLE IF NOT EXISTS gym_capacity (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      max_capacity INTEGER NOT NULL DEFAULT 100,
-      current_occupancy INTEGER DEFAULT 0
-    )`,
-
-    // Attendance table
-    `CREATE TABLE IF NOT EXISTS attendance (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      check_in TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      check_out TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES users(id)
-    )`,
-
-    // Memberships table
-    `CREATE TABLE IF NOT EXISTS memberships (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      membership_type TEXT,
-      start_date DATE,
-      end_date DATE,
-      status TEXT,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES users(id)
-    )`,
-
-    // Trainer availability table
-    `CREATE TABLE IF NOT EXISTS trainer_availability (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      trainer_id INTEGER NOT NULL,
-      day_of_week TEXT NOT NULL, -- e.g., 'Monday'
-      start_time TEXT NOT NULL, -- HH:MM format
-      end_time TEXT NOT NULL, -- HH:MM format
-      status TEXT DEFAULT 'active',
-      FOREIGN KEY (trainer_id) REFERENCES users(id)
-    )`,
-
-    // Workout templates table
-    `CREATE TABLE IF NOT EXISTS workout_templates (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      trainer_id INTEGER NOT NULL,
-      name TEXT NOT NULL,
-      description TEXT,
-      exercises TEXT, -- JSON string of exercises
-      is_public BOOLEAN DEFAULT 0,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (trainer_id) REFERENCES users(id)
-    )`
-  ];
-
-  for (const sql of tables) {
-    await pool.promise().query(sql);
-  }
-
-  // Insert initial gym capacity if not exists
-  const [row] = await pool.promise().query(`SELECT COUNT(*) AS count FROM gym_capacity`);
-  if (row[0].count === 0) {
-    await pool.promise().query(`INSERT INTO gym_capacity (max_capacity) VALUES (100)`);
-  }
-  console.log('TABLES INITIALIZED');
-}
-
-// Open the database and initialize tables
-sqliteDb.on('open', () => {
-  console.log('Connected to SQLite database.');
-  initializeTables()
-    .then(() => {
-      console.log('Database tables initialized.');
-    })
-    .catch(err => {
-      console.error('Error initializing tables:', err);
-    });
-});
-
-sqliteDb.on('error', (err) => {
-  console.error('SQLite database error:', err);
-});
-
-module.exports = pool;

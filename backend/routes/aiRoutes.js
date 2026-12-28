@@ -13,6 +13,9 @@ router.post("/", async (req, res) => {
       });
     }
 
+    if (!process.env.OPENROUTER_API_KEY) {
+      return res.status(503).json({ success: false, message: "QuietFit AI is not configured yet." });
+    }
     const response = await generateAIResponse(prompt);
 
     res.json({
