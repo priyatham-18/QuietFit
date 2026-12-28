@@ -1,2480 +1,340 @@
 import "./style.css";
 import { showLogin } from "./login";
-
-const token = localStorage.getItem("quietfit_token");
-
-if (!token) {
-  showLogin();
-} else {
-  const user = JSON.parse(
-    localStorage.getItem("quietfit_user") || "{}"
-  );
-
-  document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
-    <div class="app">
-
-      <!-- SIDEBAR -->
-
-      <aside class="sidebar">
-
-        <div class="brand">
-          <div class="brand-mark">Q</div>
-          <span>QuietFit</span>
-        </div>
-
-        <div class="sidebar-section">
-
-          <small>MAIN MENU</small>
-
-          <a href="#dashboard" class="side-link active">
-            <span>⌂</span>
-            Dashboard
-          </a>
-
-          <a href="#workouts" class="side-link">
-            <span>◈</span>
-            Workouts
-          </a>
-
-          <a href="#progress" class="side-link">
-            <span>↗</span>
-            Progress
-          </a>
-
-          <a href="#nutrition" class="side-link">
-            <span>◌</span>
-            Nutrition
-          </a>
-
-          <a href="#ai-coach" class="side-link">
-            <span>🤖</span>
-            AI Coach
-          </a>
-
-        </div>
-
-        <div class="sidebar-section">
-
-          <small>ACCOUNT</small>
-
-          <a href="#membership" class="side-link">
-            <span>◇</span>
-            Membership
-          </a>
-
-          <a href="#profile" class="side-link">
-            <span>○</span>
-            Profile
-          </a>
-
-        </div>
-
-        <div class="sidebar-bottom">
-
-          <div class="sidebar-tip">
-
-            <span class="tip-icon">✦</span>
-
-            <div>
-              <strong>Stay consistent</strong>
-              <p>Small progress every day.</p>
-            </div>
-
-          </div>
-
-          <button
-            id="logoutBtn"
-            class="sidebar-logout"
-          >
-            Logout
-          </button>
-
-        </div>
-
-      </aside>
-
-      <!-- MAIN AREA -->
-
-      <div class="main-area">
-
-        <!-- TOPBAR -->
-
-        <header class="topbar">
-
-          <div class="mobile-brand">
-            <div class="brand-mark">Q</div>
-            QuietFit
-          </div>
-
-          <div class="topbar-search">
-            <span>⌕</span>
-
-            <input
-              id="globalSearch"
-              type="text"
-              placeholder="Search workouts, exercises..."
-            />
-          </div>
-
-          <div class="topbar-right">
-
-            <button class="notification-btn">
-              ♧
-              <span></span>
-            </button>
-
-            <div class="profile-mini">
-
-              <div class="profile-avatar">
-                ${(user.name || "Q")
-                  .charAt(0)
-                  .toUpperCase()}
-              </div>
-
-              <div>
-
-                <strong>
-                  ${user.name || "Member"}
-                </strong>
-
-                <small>
-                  Member
-                </small>
-
-              </div>
-
-            </div>
-
-          </div>
-
-        </header>
-
-        <main>
-
-          <!-- DASHBOARD -->
-
-          <section
-            class="dashboard-header"
-            id="dashboard"
-          >
-
-            <div>
-
-              <p class="date-label">
-                SUNDAY, AUGUST 30
-              </p>
-
-              <h1>
-                Good evening,
-                <span>
-                  ${user.name || "Priyatham"}.
-                </span>
-              </h1>
-
-              <p class="dashboard-subtitle">
-                Here's your fitness overview for today.
-              </p>
-
-            </div>
-
-            <button
-              class="primary-action"
-              id="startWorkoutBtn"
-            >
-              + Start Workout
-            </button>
-
-          </section>
-
-          <!-- STATS -->
-
-          <section class="dashboard-stats">
-
-            <div class="metric-card">
-
-              <div class="metric-top">
-                <span>BODY WEIGHT</span>
-                <div class="metric-icon">↕</div>
-              </div>
-
-              <strong id="weightMetric">
-                70.0
-              </strong>
-
-              <div class="metric-bottom">
-                <span>kg</span>
-                <em>Current</em>
-              </div>
-
-            </div>
-
-            <div class="metric-card">
-
-              <div class="metric-top">
-                <span>BMI</span>
-                <div class="metric-icon">◇</div>
-              </div>
-
-              <strong id="bmiMetric">
-                22.5
-              </strong>
-
-              <div class="metric-bottom">
-                <span>Healthy range</span>
-                <em>Good</em>
-              </div>
-
-            </div>
-
-            <div class="metric-card">
-
-              <div class="metric-top">
-                <span>BODY FAT</span>
-                <div class="metric-icon">◒</div>
-              </div>
-
-              <strong id="fatMetric">
-                18.5
-              </strong>
-
-              <div class="metric-bottom">
-                <span>%</span>
-                <em>Current</em>
-              </div>
-
-            </div>
-
-            <div class="metric-card dark-metric">
-
-              <div class="metric-top">
-                <span>WORKOUT SCORE</span>
-
-                <div class="metric-icon dark-icon">
-                  ★
-                </div>
-              </div>
-
-              <strong id="scoreMetric">
-                85
-              </strong>
-
-              <div class="metric-bottom">
-                <span>/ 100</span>
-                <em>Excellent</em>
-              </div>
-
-            </div>
-
-          </section>
-
-          <!-- DASHBOARD PANELS -->
-
-          <section class="dashboard-grid">
-
-            <!-- PROGRESS -->
-
-            <div class="dashboard-panel progress-panel">
-
-              <div class="panel-header">
-
-                <div>
-
-                  <span class="panel-label">
-                    PERFORMANCE
-                  </span>
-
-                  <h2>
-                    Your progress
-                  </h2>
-
-                </div>
-
-                <button
-                  class="panel-link"
-                  id="progressBtn"
-                >
-                  View all →
-                </button>
-
-              </div>
-
-              <div class="chart-area">
-
-                <div class="chart-y">
-                  <span>75</span>
-                  <span>72</span>
-                  <span>69</span>
-                  <span>66</span>
-                </div>
-
-                <div class="fake-chart">
-
-                  <div class="chart-line">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div class="chart-footer">
-                <span>JUL 01</span>
-                <span>JUL 15</span>
-                <span>AUG 01</span>
-                <span>AUG 15</span>
-                <span>AUG 30</span>
-              </div>
-
-            </div>
-
-            <!-- GYM -->
-
-            <div class="dashboard-panel gym-panel">
-
-              <div class="panel-header">
-
-                <div>
-
-                  <span class="panel-label">
-                    LIVE GYM
-                  </span>
-
-                  <h2>
-                    Right now
-                  </h2>
-
-                </div>
-
-                <div class="live-indicator">
-                  <span></span>
-                  LIVE
-                </div>
-
-              </div>
-
-              <div class="gym-main">
-
-                <div class="gym-ring">
-
-                  <div>
-
-                    <strong id="occupancy">
-                      --%
-                    </strong>
-
-                    <span>
-                      occupied
-                    </span>
-
-                  </div>
-
-                </div>
-
-                <div class="gym-info">
-
-                  <div>
-
-                    <strong id="crowdNumber">
-                      --
-                    </strong>
-
-                    <span>
-                      training now
-                    </span>
-
-                  </div>
-
-                  <div>
-
-                    <strong id="availableSpots">
-                      --
-                    </strong>
-
-                    <span>
-                      spots available
-                    </span>
-
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div
-                class="gym-status"
-                id="gymStatus"
-              >
-                Checking status...
-              </div>
-
-              <button
-                class="gym-refresh"
-                id="refreshGym"
-              >
-                Refresh live status ↻
-              </button>
-
-            </div>
-
-          </section>
-
-          <!-- PROGRESS ANALYTICS -->
-
-          <section
-            class="progress-analytics-section"
-            id="progress"
-          >
-
-            <div class="progress-heading">
-
-              <div>
-
-                <span class="panel-label">
-                  FITNESS ANALYTICS
-                </span>
-
-                <h2>
-                  Your progress,
-                  <span>measured.</span>
-                </h2>
-
-                <p>
-                  Track how your body and performance
-                  are changing over time.
-                </p>
-
-              </div>
-
-              <div class="progress-date">
-                LAST UPDATED
-                <strong id="progressLastUpdated">
-                  --
-                </strong>
-              </div>
-
-            </div>
-
-            <div
-              class="progress-metrics"
-              id="progressMetrics"
-            >
-
-              <div class="progress-metric-card">
-
-                <div class="progress-metric-icon">↕</div>
-
-                <span>WEIGHT</span>
-
-                <strong id="progressWeight">--</strong>
-
-                <small>kg</small>
-
-                <em id="weightChange">--</em>
-
-              </div>
-
-              <div class="progress-metric-card">
-
-                <div class="progress-metric-icon">◒</div>
-
-                <span>BODY FAT</span>
-
-                <strong id="progressBodyFat">--</strong>
-
-                <small>%</small>
-
-                <em id="bodyFatChange">--</em>
-
-              </div>
-
-              <div class="progress-metric-card">
-
-                <div class="progress-metric-icon">◇</div>
-
-                <span>BMI</span>
-
-                <strong id="progressBMI">--</strong>
-
-                <small>index</small>
-
-                <em id="bmiChange">--</em>
-
-              </div>
-
-              <div class="progress-metric-card dark-progress-card">
-
-                <div class="progress-metric-icon">★</div>
-
-                <span>WORKOUT SCORE</span>
-
-                <strong id="progressScore">--</strong>
-
-                <small>/ 100</small>
-
-                <em>Performance</em>
-
-              </div>
-
-            </div>
-
-            <div class="progress-lower-grid">
-
-              <div class="progress-history-card">
-
-                <div class="progress-card-heading">
-
-                  <div>
-
-                    <span class="panel-label">
-                      MEASUREMENTS
-                    </span>
-
-                    <h3>
-                      Body changes
-                    </h3>
-
-                  </div>
-
-                  <span class="measurement-period">
-                    LATEST
-                  </span>
-
-                </div>
-
-                <div class="measurement-list">
-
-                  <div class="measurement-row">
-
-                    <div class="measurement-name">
-
-                      <span>W</span>
-
-                      <div>
-                        <strong>Waist</strong>
-                        <small>
-                          Abdominal measurement
-                        </small>
-                      </div>
-
-                    </div>
-
-                    <strong id="progressWaist">
-                      --
-                    </strong>
-
-                    <span>cm</span>
-
-                  </div>
-
-                  <div class="measurement-row">
-
-                    <div class="measurement-name">
-
-                      <span>C</span>
-
-                      <div>
-                        <strong>Chest</strong>
-                        <small>
-                          Upper body measurement
-                        </small>
-                      </div>
-
-                    </div>
-
-                    <strong id="progressChest">
-                      --
-                    </strong>
-
-                    <span>cm</span>
-
-                  </div>
-
-                  <div class="measurement-row">
-
-                    <div class="measurement-name">
-
-                      <span>B</span>
-
-                      <div>
-                        <strong>BMI</strong>
-                        <small>
-                          Body mass index
-                        </small>
-                      </div>
-
-                    </div>
-
-                    <strong id="progressBMISecondary">
-                      --
-                    </strong>
-
-                    <span>index</span>
-
-                  </div>
-
-                </div>
-
-              </div>
-
-              <div class="progress-history-card">
-
-                <div class="progress-card-heading">
-
-                  <div>
-
-                    <span class="panel-label">
-                      HISTORY
-                    </span>
-
-                    <h3>
-                      Recent check-ins
-                    </h3>
-
-                  </div>
-
-                  <span
-                    id="progressRecordCount"
-                    class="measurement-period"
-                  >
-                    0 RECORDS
-                  </span>
-
-                </div>
-
-                <div
-                  id="progressHistory"
-                  class="progress-history-list"
-                >
-
-                  <div class="progress-loading">
-                    Loading your progress...
-                  </div>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          </section>
-
-          <!-- WORKOUTS -->
-
-          <section
-            class="workouts-section"
-            id="workouts"
-          >
-
-            <div class="workouts-hero">
-
-              <div>
-
-                <span class="panel-label">
-                  TRAINING LIBRARY
-                </span>
-
-                <h2>
-                  Find your next workout.
-                </h2>
-
-                <p>
-                  Train according to your goal,
-                  level and available time.
-                </p>
-
-              </div>
-
-              <div class="workout-count">
-
-                <strong id="workoutCount">
-                  0
-                </strong>
-
-                <span>
-                  workouts
-                </span>
-
-              </div>
-
-            </div>
-
-            <!-- SEARCH + FILTERS -->
-
-            <div class="workout-toolbar">
-
-              <div class="workout-search">
-
-                <span>⌕</span>
-
-                <input
-                  id="workoutSearch"
-                  type="text"
-                  placeholder="Search workouts, muscles, difficulty..."
-                />
-
-              </div>
-
-              <div class="workout-filters">
-
-                <button
-                  class="filter-btn active"
-                  data-filter="all"
-                >
-                  All
-                </button>
-
-                <button
-                  class="filter-btn"
-                  data-filter="beginner"
-                >
-                  Beginner
-                </button>
-
-                <button
-                  class="filter-btn"
-                  data-filter="intermediate"
-                >
-                  Intermediate
-                </button>
-
-                <button
-                  class="filter-btn"
-                  data-filter="advanced"
-                >
-                  Advanced
-                </button>
-
-              </div>
-
-            </div>
-
-            <!-- WORKOUT CARDS -->
-
-            <div
-              id="workoutList"
-              class="premium-workout-grid"
-            >
-
-              <div class="workout-placeholder">
-
-                <div class="placeholder-icon">
-                  ◈
-                </div>
-
-                <strong>
-                  Ready when you are.
-                </strong>
-
-                <span>
-                  Loading your workout library...
-                </span>
-
-              </div>
-
-            </div>
-
-          </section>
-
-          <!-- NUTRITION -->
-
-          <section
-            class="nutrition-panel"
-            id="nutrition"
-          >
-
-            <div class="nutrition-left">
-
-              <span class="panel-label">
-                DAILY NUTRITION
-              </span>
-
-              <h2>
-                Fuel today's
-                <em>training.</em>
-              </h2>
-
-              <p>
-                Stay on top of your nutrition to support
-                recovery and performance.
-              </p>
-
-              <button
-                class="light-action"
-                id="dietBtn"
-              >
-                View nutrition →
-              </button>
-
-            </div>
-
-            <div class="nutrition-progress">
-
-              <div class="calorie-ring">
-
-                <div>
-                  <strong>1,840</strong>
-                  <span>/ 2,400 kcal</span>
-                </div>
-
-              </div>
-
-              <div class="macro-list">
-
-                <div class="macro">
-
-                  <div>
-                    <span>Protein</span>
-                    <strong>142g / 160g</strong>
-                  </div>
-
-                  <div class="macro-bar">
-                    <i style="width:89%"></i>
-                  </div>
-
-                </div>
-
-                <div class="macro">
-
-                  <div>
-                    <span>Carbs</span>
-                    <strong>218g / 280g</strong>
-                  </div>
-
-                  <div class="macro-bar">
-                    <i style="width:78%"></i>
-                  </div>
-
-                </div>
-
-                <div class="macro">
-
-                  <div>
-                    <span>Fats</span>
-                    <strong>61g / 75g</strong>
-                  </div>
-
-                  <div class="macro-bar">
-                    <i style="width:81%"></i>
-                  </div>
-
-                </div>
-
-              </div>
-
-            </div>
-
-          </section>
-
-          <!-- MEMBERSHIP -->
-
-          <section
-            class="membership-card"
-            id="membership"
-          >
-
-            <div>
-
-              <span class="panel-label">
-                YOUR MEMBERSHIP
-              </span>
-
-              <h2>
-                QuietFit
-                <span>Member</span>
-              </h2>
-
-              <p>
-                Your fitness journey, all in one place.
-              </p>
-
-            </div>
-
-            <div class="membership-right">
-
-              <div>
-                <small>STATUS</small>
-                <strong>ACTIVE</strong>
-              </div>
-
-              <div>
-                <small>PLAN</small>
-                <strong>FITNESS</strong>
-              </div>
-
-              <button class="light-action">
-                Manage →
-              </button>
-
-            </div>
-
-          </section>
-
-          <!-- PROFILE -->
-
-          <section
-            class="profile-section"
-            id="profile"
-          >
-
-            <div>
-
-              <span class="panel-label">
-                PROFILE
-              </span>
-
-              <h2>
-                Your fitness identity
-              </h2>
-
-            </div>
-
-            <div class="profile-card">
-
-              <div class="large-avatar">
-                ${(user.name || "Q")
-                  .charAt(0)
-                  .toUpperCase()}
-              </div>
-
-              <div>
-
-                <h3>
-                  ${user.name || "Member"}
-                </h3>
-
-                <p>
-                  ${user.email || ""}
-                </p>
-
-              </div>
-
-              <span class="member-badge">
-                MEMBER
-              </span>
-
-            </div>
-
-          </section>
-
-        </main>
-
-        <!-- FOOTER -->
-
-        <footer>
-
-          <div class="brand">
-
-            <div class="brand-mark">
-              Q
-            </div>
-
-            <span>
-              QuietFit
-            </span>
-
-          </div>
-
-          <span>
-            Train smarter. Live better.
-          </span>
-
-        </footer>
-
-      </div>
-
-      <!-- WORKOUT MODAL -->
-
-      <div
-        id="workoutModal"
-        class="workout-modal"
-      >
-
-        <div class="workout-modal-overlay"></div>
-
-        <div class="workout-modal-card">
-
-          <button
-            id="closeWorkoutModal"
-            class="modal-close"
-          >
-            ×
-          </button>
-
-          <div
-            id="modalWorkoutContent"
-          ></div>
-
-        </div>
-
-      </div>
-
-    </div>
-  `;
-
-  // =========================================
-  // LOGOUT
-  // =========================================
-
-  document
-    .querySelector("#logoutBtn")
-    ?.addEventListener("click", () => {
-
-      localStorage.removeItem("quietfit_token");
-      localStorage.removeItem("quietfit_user");
-
-      window.location.reload();
-
-    });
-
-  // =========================================
-  // AVAILABILITY
-  // =========================================
-
-  const loadAvailability = async () => {
-
-    try {
-
-      const response = await fetch(
-        "http://localhost:5000/api/availability"
-      );
-
-      const data = await response.json();
-
-      const crowdNumber =
-        document.querySelector("#crowdNumber");
-
-      const availableSpots =
-        document.querySelector("#availableSpots");
-
-      const occupancy =
-        document.querySelector("#occupancy");
-
-      const gymStatus =
-        document.querySelector("#gymStatus");
-
-      if (crowdNumber) {
-        crowdNumber.textContent =
-          String(data.currentOccupancy ?? "--");
-      }
-
-      if (availableSpots) {
-        availableSpots.textContent =
-          String(data.availableSpots ?? "--");
-      }
-
-      if (occupancy) {
-        occupancy.textContent =
-          `${data.occupancyPercentage ?? 0}%`;
-      }
-
-      if (gymStatus) {
-        gymStatus.textContent =
-          String(
-            data.status || "Unavailable"
-          ).toUpperCase();
-      }
-
-    } catch (error) {
-
-      console.error(
-        "Availability error:",
-        error
-      );
-
-      const gymStatus =
-        document.querySelector("#gymStatus");
-
-      if (gymStatus) {
-        gymStatus.textContent =
-          "UNAVAILABLE";
-      }
-
+import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
+import { brand, icon, esc, fmtDate, numberValue as num } from "./ui";
+
+type Availability = { maxCapacity: number; currentOccupancy: number; availableSpots: number; occupancyPercentage: number; status: string };
+type Workout = { id: number; name: string; description?: string; difficulty?: string; duration_minutes?: number; calories_burned?: number };
+type Progress = { id: number; weight?: number | null; bmi?: number | null; body_fat?: number | null; waist_cm?: number | null; chest_cm?: number | null; workout_score?: number | null; recorded_at: string };
+type Diet = { plan_name: string; daily_calories?: number; protein_grams?: number; carbs_grams?: number; fats_grams?: number; dietary_preference?: string; description?: string };
+type Membership = { membership_type: string; start_date: string; end_date: string; status: string };
+type Resource<T> = { data: T | null; status: "idle"|"loading"|"ready"|"empty"|"error"; message: string };
+const resource = <T>(): Resource<T> => ({ data:null, status:"idle", message:"" });
+const availability = resource<Availability>();
+const workouts = resource<Workout[]>();
+const progress = resource<Progress[]>();
+const diet = resource<Diet>();
+const membership = resource<Membership>();
+const profile = resource<User>();
+const app = document.querySelector<HTMLDivElement>("#app")!;
+const pages = [
+  ["dashboard","Overview"], ["workouts","Workouts"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
+] as const;
+type Page = typeof pages[number][0];
+let activeRoute = "";
+let workoutFilter = "all";
+let workoutSearch = "";
+let activeWorkout: Workout | null = null;
+let startedAt: number | null = null;
+let timer: ReturnType<typeof setInterval> | undefined;
+let updatedAt: Date | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function toast(message: string) {
+  document.querySelector(".toast")?.remove();
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.setAttribute("role", "status");
+  el.textContent = message;
+  document.body.append(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 3200);
+}
+function logout() {
+  clearSession();
+  location.replace("#home");
+  location.reload();
+}
+function authLost() {
+  clearSession();
+  location.replace("#signin");
+  location.reload();
+}
+function loggedIn() { return Boolean(getToken()); }
+function currentUser() { return profile.data || getCachedUser() || { name:"Member", email:"", role:"member" }; }
+function isPage(value: string): value is Page { return pages.some(([key]) => key === value); }
+function statusText(value: string) { return value ? value.charAt(0).toUpperCase() + value.slice(1).toLowerCase() : "Unknown"; }
+function loadingBlock(label: string) { return `<div class="empty loading-state"><span class="spinner"></span><p>Loading ${esc(label)}…</p></div>`; }
+function emptyBlock(label: string, detail: string, action?: string) {
+  return `<div class="empty state-box">${icon("info")}<strong>${esc(label)}</strong><p>${esc(detail)}</p>${action ? `<button class="btn btn-secondary" data-action="${action}">${icon("refresh")} Retry</button>` : ""}</div>`;
+}
+function showResource<T>(r: Resource<T>, label: string, retry: string, draw: (data:T)=>string) {
+  if (r.status === "loading" || r.status === "idle") return loadingBlock(label);
+  if (r.status === "error") return emptyBlock(`Couldn't load ${label}`, r.message || "Please try again.", retry);
+  if (!r.data) return emptyBlock(`No ${label} found`, r.message || "Your information will appear here when available.");
+  return draw(r.data);
+}
+function refreshContent() {
+  if (activeRoute === "home") {
+    const peek = document.querySelector("#home-occupancy");
+    if (peek) peek.innerHTML = homePeek();
+  } else if (isPage(activeRoute)) {
+    const region = document.querySelector<HTMLElement>("#page-body");
+    if (region) region.innerHTML = renderPage(activeRoute);
+    const sidebarName = document.querySelector("#sidebar-name");
+    if (sidebarName) sidebarName.textContent = currentUser().name;
+  }
+}
+async function load<T>(r: Resource<T>, request:()=>Promise<T>, authenticated = false, force = false) {
+  if (r.status === "loading" || (!force && r.status !== "idle")) return;
+  r.status = "loading";
+  r.message = "";
+  refreshContent();
+  try {
+    r.data = await request();
+    r.status = "ready";
+  } catch (error) {
+    if (authenticated && error instanceof ApiError && error.status === 401) {
+      authLost(); return;
     }
-
-  };
-
-  loadAvailability();
-
-  document
-    .querySelector("#refreshGym")
-    ?.addEventListener(
-      "click",
-      loadAvailability
-    );
-
-  // =========================================
-  // PROGRESS
-  // =========================================
-
-  const loadProgress = async () => {
-
-    try {
-
-      const currentToken =
-        localStorage.getItem("quietfit_token");
-
-      const response = await fetch(
-        "http://localhost:5000/api/progress",
-        {
-          headers: {
-            Authorization:
-              `Bearer ${currentToken}`
-          }
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          `Progress request failed: ${response.status}`
-        );
-      }
-
-      const data =
-        await response.json();
-
-      const records =
-        Array.isArray(data.progress)
-          ? data.progress
-          : [];
-
-      const history =
-        document.querySelector("#progressHistory");
-
-      const recordCount =
-        document.querySelector(
-          "#progressRecordCount"
-        );
-
-      if (recordCount) {
-
-        recordCount.textContent =
-          `${records.length} RECORD${
-            records.length === 1 ? "" : "S"
-          }`;
-
-      }
-
-      if (records.length === 0) {
-
-        if (history) {
-
-          history.innerHTML = `
-            <div class="progress-empty">
-
-              <div>◌</div>
-
-              <strong>
-                No progress records yet
-              </strong>
-
-              <span>
-                Your measurements will appear here.
-              </span>
-
-            </div>
-          `;
-
-        }
-
-        return;
-      }
-
-      const latest =
-        records[0];
-
-      const previous =
-        records[1] || null;
-
-      const weight =
-        Number(latest.weight);
-
-      const bodyFat =
-        Number(latest.body_fat);
-
-      const bmi =
-        Number(latest.bmi);
-
-      const waist =
-        Number(latest.waist_cm);
-
-      const chest =
-        Number(latest.chest_cm);
-
-      const score =
-        Number(latest.workout_score);
-
-      const progressWeight =
-        document.querySelector("#progressWeight");
-
-      const progressBodyFat =
-        document.querySelector("#progressBodyFat");
-
-      const progressBMI =
-        document.querySelector("#progressBMI");
-
-      const progressBMISecondary =
-        document.querySelector(
-          "#progressBMISecondary"
-        );
-
-      const progressWaist =
-        document.querySelector("#progressWaist");
-
-      const progressChest =
-        document.querySelector("#progressChest");
-
-      const progressScore =
-        document.querySelector("#progressScore");
-
-      if (progressWeight) {
-        progressWeight.textContent =
-          weight.toFixed(1);
-      }
-
-      if (progressBodyFat) {
-        progressBodyFat.textContent =
-          bodyFat.toFixed(1);
-      }
-
-      if (progressBMI) {
-        progressBMI.textContent =
-          bmi.toFixed(1);
-      }
-
-      if (progressBMISecondary) {
-        progressBMISecondary.textContent =
-          bmi.toFixed(1);
-      }
-
-      if (progressWaist) {
-        progressWaist.textContent =
-          waist.toFixed(1);
-      }
-
-      if (progressChest) {
-        progressChest.textContent =
-          chest.toFixed(1);
-      }
-
-      if (progressScore) {
-        progressScore.textContent =
-          Math.round(score).toString();
-      }
-
-      const updated =
-        new Date(latest.recorded_at);
-
-      const progressLastUpdated =
-        document.querySelector(
-          "#progressLastUpdated"
-        );
-
-      if (progressLastUpdated) {
-
-        progressLastUpdated.textContent =
-          updated.toLocaleDateString(
-            "en-IN",
-            {
-              day: "2-digit",
-              month: "short",
-              year: "numeric"
-            }
-          );
-
-      }
-
-      const change = (
-        current: number,
-        old: number | null
-      ) => {
-
-        if (old === null) {
-          return "First record";
-        }
-
-        const difference =
-          current - old;
-
-        if (difference === 0) {
-          return "No change";
-        }
-
-        const sign =
-          difference > 0 ? "+" : "";
-
-        return `${sign}${difference.toFixed(1)}`;
-
-      };
-
-      if (previous) {
-
-        const weightChange =
-          document.querySelector("#weightChange");
-
-        const bodyFatChange =
-          document.querySelector("#bodyFatChange");
-
-        const bmiChange =
-          document.querySelector("#bmiChange");
-
-        if (weightChange) {
-          weightChange.textContent =
-            `${change(
-              weight,
-              Number(previous.weight)
-            )} kg`;
-        }
-
-        if (bodyFatChange) {
-          bodyFatChange.textContent =
-            `${change(
-              bodyFat,
-              Number(previous.body_fat)
-            )}%`;
-        }
-
-        if (bmiChange) {
-          bmiChange.textContent =
-            change(
-              bmi,
-              Number(previous.bmi)
-            );
-        }
-
-      } else {
-
-        const weightChange =
-          document.querySelector("#weightChange");
-
-        const bodyFatChange =
-          document.querySelector("#bodyFatChange");
-
-        const bmiChange =
-          document.querySelector("#bmiChange");
-
-        if (weightChange) {
-          weightChange.textContent =
-            "First record";
-        }
-
-        if (bodyFatChange) {
-          bodyFatChange.textContent =
-            "First record";
-        }
-
-        if (bmiChange) {
-          bmiChange.textContent =
-            "First record";
-        }
-
-      }
-
-      if (history) {
-
-        history.innerHTML =
-          records
-            .slice(0, 5)
-            .map(
-              (record: any) => {
-
-                const date =
-                  new Date(
-                    record.recorded_at
-                  );
-
-                return `
-                  <div class="progress-history-row">
-
-                    <div class="history-date">
-
-                      <strong>
-                        ${date.toLocaleDateString(
-                          "en-IN",
-                          {
-                            day: "2-digit"
-                          }
-                        )}
-                      </strong>
-
-                      <span>
-                        ${date.toLocaleDateString(
-                          "en-IN",
-                          {
-                            month: "short"
-                          }
-                        )}
-                      </span>
-
-                    </div>
-
-                    <div class="history-main">
-
-                      <strong>
-                        ${Number(
-                          record.weight
-                        ).toFixed(1)} kg
-                      </strong>
-
-                      <span>
-                        BMI ${Number(
-                          record.bmi
-                        ).toFixed(1)}
-                        ·
-                        ${Number(
-                          record.body_fat
-                        ).toFixed(1)}% body fat
-                      </span>
-
-                    </div>
-
-                    <div class="history-score">
-
-                      <strong>
-                        ${Math.round(
-                          Number(
-                            record.workout_score
-                          )
-                        )}
-                      </strong>
-
-                      <span>
-                        SCORE
-                      </span>
-
-                    </div>
-
-                  </div>
-                `;
-
-              }
-            )
-            .join("");
-
-      }
-
-    } catch (error) {
-
-      console.error(
-        "Progress error:",
-        error
-      );
-
-      const history =
-        document.querySelector(
-          "#progressHistory"
-        );
-
-      if (history) {
-
-        history.innerHTML = `
-          <div class="progress-empty">
-
-            <div>!</div>
-
-            <strong>
-              Couldn't load progress
-            </strong>
-
-            <span>
-              Make sure your backend is running.
-            </span>
-
-          </div>
-        `;
-
-      }
-
+    r.data = null;
+    if (error instanceof ApiError && error.status === 404) {
+      r.status = "empty";
+      r.message = error.message;
+    } else {
+      r.status = "error";
+      r.message = error instanceof Error ? error.message : "Unable to connect to QuietFit.";
     }
-
-  };
-
-  loadProgress();
-
-  document
-    .querySelector("#progressBtn")
-    ?.addEventListener(
-      "click",
-      () => {
-
-        document
-          .querySelector("#progress")
-          ?.scrollIntoView({
-            behavior: "smooth"
-          });
-
-      }
-    );
-
-  // =========================================
-  // WORKOUT DATA
-  // =========================================
-
-  let allWorkouts: any[] = [];
-
-  let activeFilter = "all";
-
-  const getDifficulty = (
-    workout: any
-  ) => {
-
-    return String(
-      workout.difficulty ||
-      "Intermediate"
-    ).toLowerCase();
-
-  };
-
-  const getMuscleGroup = (
-    workout: any
-  ) => {
-
-    const name =
-      String(
-        workout.name || ""
-      ).toLowerCase();
-
-    const description =
-      String(
-        workout.description || ""
-      ).toLowerCase();
-
-    const combined =
-      `${name} ${description}`;
-
-    if (
-      combined.includes("chest") ||
-      combined.includes("push") ||
-      combined.includes("bench")
-    ) {
-      return "Chest";
+  }
+  refreshContent();
+}
+function loadAvailability(force=false) {
+  return load(availability, async () => {
+    const data = await api<Availability>("/availability");
+    if (!Number.isFinite(Number(data.occupancyPercentage)) || !Number.isFinite(Number(data.currentOccupancy))) {
+      throw new Error("The gym has not provided valid occupancy information.");
     }
-
-    if (
-      combined.includes("back") ||
-      combined.includes("pull") ||
-      combined.includes("row") ||
-      combined.includes("lat")
-    ) {
-      return "Back";
-    }
-
-    if (
-      combined.includes("leg") ||
-      combined.includes("squat") ||
-      combined.includes("quad") ||
-      combined.includes("hamstring")
-    ) {
-      return "Legs";
-    }
-
-    if (
-      combined.includes("shoulder") ||
-      combined.includes("deltoid") ||
-      combined.includes("delt")
-    ) {
-      return "Shoulders";
-    }
-
-    if (
-      combined.includes("bicep") ||
-      combined.includes("tricep") ||
-      combined.includes("arm")
-    ) {
-      return "Arms";
-    }
-
-    if (
-      combined.includes("core") ||
-      combined.includes("abs") ||
-      combined.includes("abdominal")
-    ) {
-      return "Core";
-    }
-
-    return "Full Body";
-
-  };
-
-  const getWorkoutIcon = (
-    workout: any
-  ) => {
-
-    const muscle =
-      getMuscleGroup(workout);
-
-    const icons: Record<
-      string,
-      string
-    > = {
-      Chest: "◈",
-      Back: "◇",
-      Legs: "△",
-      Shoulders: "✦",
-      Arms: "○",
-      Core: "◌",
-      "Full Body": "✧"
-    };
-
-    return (
-      icons[muscle] ||
-      icons["Full Body"]
-    );
-
-  };
-
-  // =========================================
-  // RENDER WORKOUTS
-  // =========================================
-
-  const renderWorkouts = () => {
-
-    const list =
-      document.querySelector<HTMLDivElement>(
-        "#workoutList"
-      );
-
-    const count =
-      document.querySelector(
-        "#workoutCount"
-      );
-
-    if (!list) {
-      return;
-    }
-
-    const search =
-      (
-        document.querySelector<HTMLInputElement>(
-          "#workoutSearch"
-        )?.value || ""
-      )
-        .toLowerCase()
-        .trim();
-
-    const filtered =
-      allWorkouts.filter(
-        (workout) => {
-
-          const name =
-            String(
-              workout.name || ""
-            ).toLowerCase();
-
-          const description =
-            String(
-              workout.description || ""
-            ).toLowerCase();
-
-          const difficulty =
-            getDifficulty(workout);
-
-          const muscle =
-            getMuscleGroup(workout)
-              .toLowerCase();
-
-          const duration =
-            String(
-              workout.duration_minutes ||
-              workout.duration ||
-              ""
-            ).toLowerCase();
-
-          const calories =
-            String(
-              workout.calories_burned ||
-              workout.calories ||
-              ""
-            ).toLowerCase();
-
-          /*
-           * Search now checks:
-           * - name
-           * - description
-           * - muscle group
-           * - difficulty
-           * - duration
-           * - calories
-           */
-
-          const matchesSearch =
-            !search ||
-            name.includes(search) ||
-            description.includes(search) ||
-            muscle.includes(search) ||
-            difficulty.includes(search) ||
-            duration.includes(search) ||
-            calories.includes(search);
-
-          const matchesFilter =
-            activeFilter === "all" ||
-            difficulty === activeFilter;
-
-          return (
-            matchesSearch &&
-            matchesFilter
-          );
-
-        }
-      );
-
-    if (count) {
-
-      count.textContent =
-        String(filtered.length);
-
-    }
-
-    if (filtered.length === 0) {
-
-      list.innerHTML = `
-
-        <div class="workout-empty">
-
-          <div>
-            ⌕
-          </div>
-
-          <h3>
-            No workouts found
-          </h3>
-
-          <p>
-            Try another search or filter.
-          </p>
-
-        </div>
-
-      `;
-
-      return;
-
-    }
-
-    list.innerHTML =
-      filtered
-        .map(
-          (
-            workout: any
-          ) => {
-
-            const difficulty =
-              String(
-                workout.difficulty ||
-                "Intermediate"
-              );
-
-            const muscle =
-              getMuscleGroup(
-                workout
-              );
-
-            const duration =
-              workout.duration_minutes ||
-              workout.duration ||
-              45;
-
-            const calories =
-              workout.calories_burned ||
-              workout.calories ||
-              300;
-
-            const workoutIndex =
-              allWorkouts.indexOf(
-                workout
-              );
-
-            return `
-
-              <article
-                class="premium-workout-card"
-                data-workout-index="${workoutIndex}"
-              >
-
-                <div
-                  class="workout-visual visual-${workoutIndex % 4}"
-                >
-
-                  <span class="workout-big-icon">
-                    ${getWorkoutIcon(
-                      workout
-                    )}
-                  </span>
-
-                  <span class="workout-level">
-                    ${difficulty}
-                  </span>
-
-                </div>
-
-                <div class="premium-workout-content">
-
-                  <div class="workout-card-top">
-
-                    <span>
-                      ${muscle}
-                    </span>
-
-                    <span>
-                      ${duration} MIN
-                    </span>
-
-                  </div>
-
-                  <h3>
-                    ${workout.name}
-                  </h3>
-
-                  <p>
-                    ${
-                      workout.description ||
-                      "A focused training session designed to improve strength, fitness and performance."
-                    }
-                  </p>
-
-                  <div class="workout-details">
-
-                    <div>
-
-                      <span>
-                        TIME
-                      </span>
-
-                      <strong>
-                        ${duration} min
-                      </strong>
-
-                    </div>
-
-                    <div>
-
-                      <span>
-                        CALORIES
-                      </span>
-
-                      <strong>
-                        ${calories} kcal
-                      </strong>
-
-                    </div>
-
-                    <div>
-
-                      <span>
-                        LEVEL
-                      </span>
-
-                      <strong>
-                        ${difficulty}
-                      </strong>
-
-                    </div>
-
-                  </div>
-
-                  <button
-                    class="workout-start-btn"
-                    data-workout-index="${workoutIndex}"
-                  >
-                    View Workout
-                    <span>→</span>
-                  </button>
-
-                </div>
-
-              </article>
-
-            `;
-
-          }
-        )
-        .join("");
-
-    document
-      .querySelectorAll(
-        ".workout-start-btn"
-      )
-      .forEach(
-        (button) => {
-
-          button.addEventListener(
-            "click",
-            () => {
-
-              const index =
-                Number(
-                  (
-                    button as HTMLElement
-                  ).dataset.workoutIndex
-                );
-
-              if (
-                !Number.isNaN(index) &&
-                allWorkouts[index]
-              ) {
-
-                openWorkout(
-                  allWorkouts[index]
-                );
-
-              }
-
-            }
-          );
-
-        }
-      );
-
-  };
-
-  // =========================================
-  // LOAD WORKOUTS
-  // =========================================
-
-  const loadWorkouts = async () => {
-
-    const list =
-      document.querySelector<HTMLDivElement>(
-        "#workoutList"
-      );
-
-    if (!list) {
-      return;
-    }
-
-    list.innerHTML = `
-
-      <div class="workout-loading">
-
-        <div class="loading-spinner"></div>
-
-        <span>
-          Loading workout library...
-        </span>
-
-      </div>
-
-    `;
-
-    try {
-
-      const response =
-        await fetch(
-          "http://localhost:5000/api/workouts"
-        );
-
-      if (!response.ok) {
-        throw new Error(
-          `Workout request failed: ${response.status}`
-        );
-      }
-
-      const data =
-        await response.json();
-
-      if (
-        Array.isArray(data)
-      ) {
-
-        allWorkouts =
-          data;
-
-      } else if (
-        Array.isArray(
-          data.workouts
-        )
-      ) {
-
-        allWorkouts =
-          data.workouts;
-
-      } else {
-
-        allWorkouts = [];
-
-      }
-
-      renderWorkouts();
-
-    } catch (error) {
-
-      console.error(
-        "Workout loading error:",
-        error
-      );
-
-      list.innerHTML = `
-
-        <div class="workout-empty">
-
-          <div>
-            !
-          </div>
-
-          <h3>
-            Couldn't load workouts
-          </h3>
-
-          <p>
-            Make sure your backend is running.
-          </p>
-
-        </div>
-
-      `;
-
-    }
-
-  };
-
-  // =========================================
-  // WORKOUT FILTERS
-  // =========================================
-
-  document
-    .querySelectorAll(
-      ".filter-btn"
-    )
-    .forEach(
-      (button) => {
-
-        button.addEventListener(
-          "click",
-          () => {
-
-            document
-              .querySelectorAll(
-                ".filter-btn"
-              )
-              .forEach(
-                (btn) =>
-                  btn.classList.remove(
-                    "active"
-                  )
-              );
-
-            button.classList.add(
-              "active"
-            );
-
-            activeFilter =
-              String(
-                (
-                  button as HTMLElement
-                ).dataset.filter ||
-                "all"
-              );
-
-            renderWorkouts();
-
-          }
-        );
-
-      }
-    );
-
-  // =========================================
-  // WORKOUT SEARCH
-  // =========================================
-
-  document
-    .querySelector(
-      "#workoutSearch"
-    )
-    ?.addEventListener(
-      "input",
-      renderWorkouts
-    );
-
-  // =========================================
-  // GLOBAL SEARCH
-  // =========================================
-
-  document
-    .querySelector(
-      "#globalSearch"
-    )
-    ?.addEventListener(
-      "input",
-      (event) => {
-
-        const value =
-          (
-            event.target as HTMLInputElement
-          ).value;
-
-        const workoutSearch =
-          document.querySelector<HTMLInputElement>(
-            "#workoutSearch"
-          );
-
-        if (workoutSearch) {
-
-          workoutSearch.value =
-            value;
-
-          renderWorkouts();
-
-          if (value.trim()) {
-
-            document
-              .querySelector(
-                "#workouts"
-              )
-              ?.scrollIntoView({
-                behavior: "smooth"
-              });
-
-          }
-
-        }
-
-      }
-    );
-
-  // =========================================
-  // WORKOUT MODAL
-  // =========================================
-
-  const openWorkout = (
-    workout: any
-  ) => {
-
-    const modal =
-      document.querySelector(
-        "#workoutModal"
-      );
-
-    const content =
-      document.querySelector<HTMLDivElement>(
-        "#modalWorkoutContent"
-      );
-
-    if (!modal || !content) {
-      return;
-    }
-
-    const difficulty =
-      workout.difficulty ||
-      "Intermediate";
-
-    const duration =
-      workout.duration_minutes ||
-      workout.duration ||
-      45;
-
-    const calories =
-      workout.calories_burned ||
-      workout.calories ||
-      300;
-
-    const muscle =
-      getMuscleGroup(
-        workout
-      );
-
-    content.innerHTML = `
-
-      <div class="modal-workout-hero">
-
-        <div class="modal-workout-icon">
-          ${getWorkoutIcon(
-            workout
-          )}
-        </div>
-
-        <div>
-
-          <span class="modal-eyebrow">
-            ${muscle.toUpperCase()}
-          </span>
-
-          <h2>
-            ${workout.name}
-          </h2>
-
-          <p>
-            ${
-              workout.description ||
-              "A focused training session built to help you become stronger and more consistent."
-            }
-          </p>
-
-        </div>
-
-      </div>
-
-      <div class="modal-workout-stats">
-
-        <div>
-
-          <span>
-            DIFFICULTY
-          </span>
-
-          <strong>
-            ${difficulty}
-          </strong>
-
-        </div>
-
-        <div>
-
-          <span>
-            DURATION
-          </span>
-
-          <strong>
-            ${duration} min
-          </strong>
-
-        </div>
-
-        <div>
-
-          <span>
-            CALORIES
-          </span>
-
-          <strong>
-            ${calories} kcal
-          </strong>
-
-        </div>
-
-      </div>
-
-      <div class="exercise-section">
-
-        <div class="exercise-heading">
-
-          <div>
-
-            <span class="panel-label">
-              SESSION
-            </span>
-
-            <h3>
-              Today's workout
-            </h3>
-
-          </div>
-
-          <span>
-            ${duration} MIN
-          </span>
-
-        </div>
-
-        <div class="exercise-list">
-
-          <div class="exercise-row">
-
-            <span>
-              01
-            </span>
-
-            <div>
-
-              <strong>
-                Warm-up
-              </strong>
-
-              <small>
-                5 minutes
-              </small>
-
-            </div>
-
-            <b>
-              05:00
-            </b>
-
-          </div>
-
-          <div class="exercise-row">
-
-            <span>
-              02
-            </span>
-
-            <div>
-
-              <strong>
-                Main workout
-              </strong>
-
-              <small>
-                Follow your workout plan
-              </small>
-
-            </div>
-
-            <b>
-              ${Math.max(
-                duration - 10,
-                20
-              )} MIN
-            </b>
-
-          </div>
-
-          <div class="exercise-row">
-
-            <span>
-              03
-            </span>
-
-            <div>
-
-              <strong>
-                Cool down
-              </strong>
-
-              <small>
-                Recover after training
-              </small>
-
-            </div>
-
-            <b>
-              05:00
-            </b>
-
-          </div>
-
-        </div>
-
-      </div>
-
-      <button
-        class="modal-start-btn"
-        id="beginWorkout"
-      >
-        Begin Workout
-        <span>→</span>
-      </button>
-
-    `;
-
-    modal.classList.add(
-      "show"
-    );
-
-    document
-      .querySelector(
-        "#beginWorkout"
-      )
-      ?.addEventListener(
-        "click",
-        () => {
-
-          alert(
-            `Starting ${workout.name}!`
-          );
-
-        }
-      );
-
-  };
-
-  // =========================================
-  // CLOSE WORKOUT MODAL
-  // =========================================
-
-  document
-    .querySelector(
-      "#closeWorkoutModal"
-    )
-    ?.addEventListener(
-      "click",
-      () => {
-
-        document
-          .querySelector(
-            "#workoutModal"
-          )
-          ?.classList.remove(
-            "show"
-          );
-
-      }
-    );
-
-  document
-    .querySelector(
-      ".workout-modal-overlay"
-    )
-    ?.addEventListener(
-      "click",
-      () => {
-
-        document
-          .querySelector(
-            "#workoutModal"
-          )
-          ?.classList.remove(
-            "show"
-          );
-
-      }
-    );
-
-  // =========================================
-  // START WORKOUT
-  // =========================================
-
-  document
-    .querySelector(
-      "#startWorkoutBtn"
-    )
-    ?.addEventListener(
-      "click",
-      async () => {
-
-        document
-          .querySelector(
-            "#workouts"
-          )
-          ?.scrollIntoView({
-            behavior: "smooth"
-          });
-
-        await loadWorkouts();
-
-      }
-    );
-
-  // =========================================
-  // NUTRITION
-  // =========================================
-
-  document
-    .querySelector(
-      "#dietBtn"
-    )
-    ?.addEventListener(
-      "click",
-      () => {
-
-        document
-          .querySelector(
-            "#nutrition"
-          )
-          ?.scrollIntoView({
-            behavior: "smooth"
-          });
-
-      }
-    );
-
-  // =========================================
-  // INITIAL WORKOUT LOAD
-  // =========================================
-
-  loadWorkouts();
-} 
+    updatedAt = new Date();
+    return data;
+  }, false, force);
+}
+function loadWorkouts(force=false) {
+  return load(workouts, async () => {
+    const response = await api<{workouts: Workout[]}|Workout[]>("/workouts");
+    return Array.isArray(response) ? response : response.workouts || [];
+  }, false, force);
+}
+function loadProgress(force=false) {
+  return load(progress, async () => {
+    const data = await api<{progress: Progress[]}>("/progress", {}, true);
+    return Array.isArray(data.progress) ? data.progress : [];
+  }, true, force);
+}
+function loadDiet(force=false) {
+  return load(diet, async () => (await api<{dietPlan:Diet}>("/diet", {}, true)).dietPlan, true, force);
+}
+function loadMembership(force=false) {
+  return load(membership, async () => (await api<{membership:Membership}>("/membership", {}, true)).membership, true, force);
+}
+function loadProfile(force=false) {
+  return load(profile, async () => {
+    const result = await api<{user:User}>("/users/profile", {}, true);
+    localStorage.setItem("quietfit_user", JSON.stringify(result.user));
+    return result.user;
+  }, true, force);
+}
+function ring(value?: number) {
+  const n = value !== undefined && Number.isFinite(Number(value)) ? Number(value) : null;
+  const display = n === null ? "—" : `${Math.round(n)}%`;
+  const fill = n === null ? 0 : Math.min(100, Math.max(0, n));
+  return `<div class="ring" style="--pct:${fill}%"><div class="ringinner"><strong>${display}</strong><small>occupied</small></div></div>`;
+}
+function homePeek() {
+  if (availability.status === "loading" || availability.status === "idle") {
+    return `<div class="peek-top"><span>Gym occupancy</span><span class="tag">Connecting</span></div><div class="peek-row">${ring()}<div><strong>Checking gym</strong><p>Retrieving current availability…</p></div></div>`;
+  }
+  if (!availability.data) {
+    return `<div class="peek-top"><span>Gym occupancy</span><span class="tag unavailable">Unavailable</span></div><div class="peek-row">${ring()}<div><strong>Check again</strong><p>Gym status is temporarily unavailable.</p></div></div><button class="btn btn-secondary" data-action="refresh-availability">Refresh status</button>`;
+  }
+  const data = availability.data;
+  return `<div class="peek-top"><span>Gym occupancy</span><span class="tag"><span class="dot"></span> Live</span></div><div class="peek-row">${ring(data.occupancyPercentage)}<div><strong>${esc(statusText(data.status))}</strong><p>${num(data.currentOccupancy)} / ${num(data.maxCapacity)} spaces used<br>${num(data.availableSpots)} spaces available</p></div></div><button class="peek-bottom text-action" data-action="refresh-availability">${icon("refresh")} Refresh live status</button>`;
+}
+function home() {
+  const account = loggedIn();
+  return `<header class="topnav"><nav class="wrap navinner">${brand()}
+    <div class="navlinks"><a href="#home" data-scroll="availability">Gym occupancy</a><a href="#home" data-scroll="features">Features</a></div>
+    <div class="navactions"><a class="btn btn-ghost" href="${account?"#dashboard":"#signin"}">${account?"Dashboard":"Sign in"}</a><a class="btn btn-primary" href="${account?"#workouts":"#register"}">${account?"Workouts":"Get started"}</a></div></nav></header>
+    <main class="public-main"><section class="hero wrap" id="availability"><div class="hero-frame"><div class="hero-photo"></div>
+    <div class="hero-text"><div class="eyebrow">Your time. Your training.</div><h1>Train smarter.<br><span>Not crowded.</span></h1><p>Find the right time to hit the gym, organize your workouts and track your fitness journey — all in one place.</p><div class="hero-buttons"><a class="btn btn-primary" href="${account?"#dashboard":"#register"}">${account?"Open your dashboard":"Start your fitness journey"}</a><a class="btn btn-ghost" href="${account?"#workouts":"#signin"}">${account?"Explore workouts":"Sign in"}</a></div></div>
+    <aside class="hero-peek" id="home-occupancy" aria-live="polite">${homePeek()}</aside></div></section>
+    <div class="wrap featurestrip">${[["users","Find a quieter gym","Check current availability and plan your visit."],["workouts","Organize your training","Explore your workout library."],["progress","See your progress","Review your fitness measurements and records."]].map(([i,h,p])=>`<div class="featuremini">${icon(i)}<div><b>${h}</b><p>${p}</p></div></div>`).join("")}</div>
+    <section class="section wrap" id="features"><div class="section-heading"><h2>Built around your fitness routine.</h2><p>Everything you need to stay organized, from your next workout to your personal fitness records.</p></div>
+    <div class="features">${[["users","Gym occupancy","See current gym capacity and available spaces."],["workouts","Workout library","Browse training sessions by difficulty and find your next workout."],["progress","Progress tracking","Review your body measurements and workout scores."],["nutrition","Nutrition plan","View your assigned nutrition plan, when available."],["membership","Membership","Check your membership type, status and validity."],["profile","Personal profile","View your QuietFit account details."]].map(([i,h,p])=>`<article class="card feature-card"><div class="symbol">${icon(i)}</div><h3>${h}</h3><p>${p}</p></article>`).join("")}</div></section>
+    <section class="wrap"><div class="cta"><div><h2>Make every session count.</h2><p>Your training, your time, your progress.</p></div><a class="btn" href="${account?"#dashboard":"#register"}">${account?"Open dashboard":"Create your account"}</a></div></section></main>
+    <footer class="footer"><div class="wrap">${brand()}<p>QuietFit · Train smarter. Live better.</p></div></footer>`;
+}
+function navLinks(active:Page) {
+  return pages.map(([key,label])=>`<a class="side-link ${key===active?"active":""}" href="#${key}" ${key===active?'aria-current="page"':""}>${icon(key)}${label}</a>`).join("");
+}
+function shell(active:Page) {
+  const user = currentUser();
+  const title = pages.find(([k])=>k===active)?.[1];
+  return `<div class="appshell"><aside class="side">${brand()}<nav aria-label="Dashboard navigation"><div class="side-label">Workspace</div><div class="side-nav">${navLinks(active)}</div></nav>
+    <div class="side-bottom"><a href="#home" class="side-link">${icon("home")} Website</a><button class="side-link" data-action="logout">${icon("logout")} Sign out</button><div class="side-profile"><div class="avatar">${esc(user.name.charAt(0).toUpperCase()||"Q")}</div><div><b id="sidebar-name">${esc(user.name)}</b><div class="tiny">${esc(statusText(user.role||"member"))}</div></div></div></div></aside>
+    <div class="main"><header class="apptop"><div class="crumb-wrap"><button class="mobile-menu" data-action="menu" aria-label="Open navigation">${icon("menu")}</button><div class="crumb">QuietFit / <strong>${title}</strong></div></div>
+      <div class="apptop-actions"><form class="searchbox" id="global-search">${icon("search")}<input name="search" placeholder="Search workouts" aria-label="Search workouts" autocomplete="off"></form><a href="#profile" class="avatar mini-avatar" aria-label="Profile">${esc(user.name.charAt(0).toUpperCase()||"Q")}</a></div></header>
+    <main class="content" id="page-body">${renderPage(active)}</main></div>
+    <div class="mobile-drawer" id="drawer"><div class="mobile-drawer-inner"><div class="between">${brand()}<button class="mobile-menu" data-action="close-menu" aria-label="Close navigation">${icon("close")}</button></div><nav class="side-nav">${navLinks(active)}</nav><a href="#home" class="side-link">${icon("home")} Website</a><button class="side-link" data-action="logout">${icon("logout")} Sign out</button></div></div></div>
+    <dialog class="workout-dialog" id="workout-dialog"><div id="workout-detail"></div></dialog>`;
+}
+const intro = (title:string, subtitle:string, extra="") => `<div class="page-intro"><div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${extra}</div>`;
+function occupancyPanel() {
+  const detail = showResource(availability, "gym availability", "refresh-availability", data => {
+    const pct = Math.min(100, Math.max(0, Number(data.occupancyPercentage)));
+    return `<div class="occupancy-content">${ring(data.occupancyPercentage)}<div><h3>${num(data.currentOccupancy)} people</h3><p>${num(data.availableSpots)} spaces available<br>${esc(statusText(data.status))}</p></div></div>
+    <div class="between tiny"><span>Capacity used</span><strong>${num(data.currentOccupancy)} / ${num(data.maxCapacity)}</strong></div><div class="capacity"><span style="width:${pct}%"></span></div>
+    <div class="schedule-call" style="margin-top:18px">${icon("clock")}<div><b>${esc(statusText(data.status))} right now</b><span>Updated ${updatedAt?.toLocaleTimeString("en-IN",{hour:"numeric", minute:"2-digit"}) || "just now"}</span></div></div>`;
+  });
+  return `<article class="card"><div class="card-head"><div><h3>Gym occupancy</h3><p>Current gym availability</p></div><button class="btn btn-ghost small-btn" data-action="refresh-availability" aria-label="Refresh gym occupancy">${icon("refresh")}</button></div>${detail}</article>`;
+}
+function sortedProgress(data:Progress[]) { return [...data].sort((a,b)=>new Date(b.recorded_at).valueOf()-new Date(a.recorded_at).valueOf()); }
+function latestProgress() { return progress.data?.length ? sortedProgress(progress.data)[0] : null; }
+function metric(i:string,label:string,value:string,sub:string) { return `<div class="card metric"><div class="metric-label">${icon(i)}${esc(label)}</div><strong>${esc(value)}</strong><small>${esc(sub)}</small></div>`; }
+function weightChart(data:Progress[]) {
+  const records = sortedProgress(data).filter(r=>r.weight!=null && Number.isFinite(Number(r.weight))).slice(0,10).reverse();
+  if (!records.length) return emptyBlock("No weight records", "Your recorded body weight will appear here.");
+  const values=records.map(r=>Number(r.weight)); const low=Math.min(...values), high=Math.max(...values);
+  const axisMin=Math.max(0,Math.floor(low-1)), axisMax=Math.ceil(high+1);
+  return `<div class="weight-chart"><div class="weight-axis"><span>${axisMax} kg</span><span>${((axisMax+axisMin)/2).toFixed(1)} kg</span><span>${axisMin} kg</span></div><div class="weight-plot"><div class="chart-bars" role="img" aria-label="Recorded weight history">${records.map((r,i)=>`<div class="bar-group"><div class="bar low" style="height:${Math.max(3,100*(values[i]-axisMin)/(axisMax-axisMin))}%" title="${esc(fmtDate(r.recorded_at))}: ${values[i]} kg" aria-label="${esc(fmtDate(r.recorded_at))}: ${values[i]} kg"><span class="bar-value">${values[i]}</span></div></div>`).join("")}</div><div class="bar-labels">${records.map((r,i)=>`<span>${i%2===0||records.length<6?esc(new Date(r.recorded_at).toLocaleDateString("en-IN",{day:"numeric",month:"short"})):"·"}</span>`).join("")}</div></div></div>`;
+}
+function progressHistory(data:Progress[], limit?:number) {
+  const records=sortedProgress(data).slice(0,limit);
+  if (!records.length) return emptyBlock("No progress records yet","Your recorded measurements will appear here.");
+  return records.map(r=>`<div class="record-row"><div class="row-main"><div class="tile-icon">${icon("scale")}</div><div><b>${num(r.weight,1)} kg</b><small>${esc(fmtDate(r.recorded_at))} · BMI ${num(r.bmi,1)} · Body fat ${num(r.body_fat,1)}%</small></div></div><span class="tag">Score ${num(r.workout_score)}</span></div>`).join("");
+}
+function dashboard() {
+  const latest=latestProgress();
+  const current=availability.data;
+  const occupancyLine=current ? `Current gym status: ${statusText(current.status)}. ${num(current.availableSpots)} spaces available.` : "Check the gym's live availability and explore your workout library.";
+  return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"See your gym activity, training and progress at a glance.",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
+    <div class="dash-banner"><div><div class="eyebrow">Plan your next session</div><h2>Train on your terms.</h2><p>${esc(occupancyLine)}</p><a href="#workouts" class="btn btn-primary">Explore workouts</a></div></div>
+    <div class="metrics">${metric("scale","Body weight",latest?num(latest.weight,1)+" kg":"—","Latest recorded measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest recorded measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest recorded measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest recorded score")}</div>
+    <div class="dash-overview">${occupancyPanel()}<article class="card"><div class="card-head"><div><h3>Weight history</h3><p>Based on your recorded check-ins</p></div><a href="#progress" class="text-action">View progress</a></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article></div>
+    <div class="dash-lower"><article class="card"><div class="card-head"><h3>Workout library</h3><a class="text-action" href="#workouts">View all</a></div>${showResource(workouts,"workouts","refresh-workouts",data=>data.length?data.slice(0,3).map(w=>`<div class="workout-row"><div class="row-main"><div class="tile-icon">${icon("workouts")}</div><div><b>${esc(w.name)}</b><small>${esc(w.difficulty || "Workout")} · ${num(w.duration_minutes)} min</small></div></div><button class="btn btn-ghost small-btn" data-action="open-workout" data-id="${esc(w.id)}">View</button></div>`).join(""):emptyBlock("No workouts yet","Available workouts will appear here."))}</article>
+    <article class="card"><div class="card-head"><h3>Recent check-ins</h3><a href="#progress" class="text-action">View history</a></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d,3))}</article></div>`;
+}
+function workoutCards(all:Workout[]) {
+  const list=all.filter(w=>{
+    const search=[w.name,w.description,w.difficulty,w.duration_minutes,w.calories_burned].join(" ").toLowerCase();
+    return (!workoutSearch || search.includes(workoutSearch.toLowerCase().trim())) && (workoutFilter==="all" || String(w.difficulty||"").toLowerCase()===workoutFilter);
+  });
+  if (!list.length) return emptyBlock("No matching workouts","Try a different search or difficulty filter.");
+  return `<div class="workout-grid">${list.map(w=>`<article class="card exercise-card"><div class="between"><div class="tile-icon">${icon("workouts")}</div><span class="tag">${esc(statusText(w.difficulty||"Workout"))}</span></div><h3>${esc(w.name)}</h3><p>${esc(w.description||"")}</p><div class="workout-meta"><div>${icon("clock")} ${num(w.duration_minutes)} min</div><div>${icon("activity")} ${num(w.calories_burned)} kcal est.</div></div><button class="btn btn-primary" data-action="open-workout" data-id="${esc(w.id)}">View workout</button></article>`).join("")}</div>`;
+}
+function workoutsPage() {
+  const filters = ["all","beginner","intermediate","advanced"];
+  return intro("Workouts","Explore available workout sessions and choose a routine that suits you.",`<button class="btn btn-ghost small-btn" data-action="refresh-workouts">${icon("refresh")} Refresh</button>`) + `
+    <div class="workout-toolbar"><div class="searchbox">${icon("search")}<input id="workout-search" aria-label="Search workout library" placeholder="Search by name, duration or difficulty" value="${esc(workoutSearch)}"></div><div class="tabs">${filters.map(f=>`<button class="tab ${workoutFilter===f?"active":""}" data-action="filter" data-value="${f}">${statusText(f)}</button>`).join("")}</div></div>
+    <div id="workout-results">${showResource(workouts,"workouts","refresh-workouts",workoutCards)}</div>`;
+}
+function progressPage() {
+  const latest=latestProgress();
+  return intro("Your progress","Review your recorded measurements and personal history.",`<button class="btn btn-ghost small-btn" data-action="refresh-progress">${icon("refresh")} Refresh</button>`) + `
+    <div class="metrics">${metric("scale","Weight",latest?num(latest.weight,1)+" kg":"—","Latest measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest score")}</div>
+    <article class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Weight history</h3><p>Latest check-ins</p></div><span class="tag">${latest?esc(fmtDate(latest.recorded_at)):"No records"}</span></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article>
+    <div class="dash-lower"><article class="card"><div class="card-head"><h3>Body measurements</h3></div><div class="record-row"><span class="tiny">Waist</span><strong>${latest?num(latest.waist_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Chest</span><strong>${latest?num(latest.chest_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Last recorded</span><strong>${latest?esc(fmtDate(latest.recorded_at)):"—"}</strong></div></article>
+    <article class="card"><div class="card-head"><h3>Check-in history</h3><span class="tag">${progress.data?.length ?? 0} records</span></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d))}</article></div>`;
+}
+function nutritionPage() {
+  return intro("Nutrition","Review your assigned nutrition plan.",`<button class="btn btn-ghost small-btn" data-action="refresh-diet">${icon("refresh")} Refresh</button>`) +
+    `<article class="card">${showResource(diet,"nutrition plan","refresh-diet",d=>`<div class="card-head"><div><h3>${esc(d.plan_name)}</h3><p>Plan recorded in your QuietFit account</p></div><span class="tag">${esc(d.dietary_preference||"Assigned plan")}</span></div><div class="metrics nutrition-metrics">${metric("nutrition","Energy",num(d.daily_calories)+" kcal","Recorded plan value")}${metric("target","Protein",num(d.protein_grams)+" g","Recorded plan value")}${metric("activity","Carbohydrates",num(d.carbs_grams)+" g","Recorded plan value")}${metric("activity","Fats",num(d.fats_grams)+" g","Recorded plan value")}</div>${d.description?`<div class="auth-info">${esc(d.description)}</div>`:""}`)}</article>`;
+}
+function membershipPage() {
+  return intro("Membership","Your current membership information.",`<button class="btn btn-ghost small-btn" data-action="refresh-membership">${icon("refresh")} Refresh</button>`) +
+    `<article class="card">${showResource(membership,"membership","refresh-membership",m=>`<div class="card-head"><span class="tag">${esc(statusText(m.status))}</span><div class="tile-icon">${icon("membership")}</div></div><h2 class="plan">${esc(m.membership_type)}</h2><div class="record-row"><span class="tiny">Status</span><b>${esc(statusText(m.status))}</b></div><div class="record-row"><span class="tiny">Start date</span><b>${esc(fmtDate(m.start_date))}</b></div><div class="record-row"><span class="tiny">End date</span><b>${esc(fmtDate(m.end_date))}</b></div>`)}</article>`;
+}
+function profilePage() {
+  return intro("Your profile","View your QuietFit account details.",`<button class="btn btn-ghost small-btn" data-action="refresh-profile">${icon("refresh")} Refresh</button>`) + `
+    <div class="forms-grid"><article class="card">${showResource(profile,"profile","refresh-profile",u=>`<div class="row-main"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(statusText(u.role||"member"))}</small></div></div><div class="record-row"><span class="tiny">Full name</span><strong>${esc(u.name)}</strong></div><div class="record-row"><span class="tiny">Email address</span><strong>${esc(u.email)}</strong></div><div class="record-row"><span class="tiny">Role</span><span class="tag">${esc(statusText(u.role||"member"))}</span></div>`)}</article>
+    <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
+}
+function renderPage(page:Page) {
+  const renderers:Record<Page,()=>string>={dashboard,workouts:workoutsPage,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
+  return renderers[page]();
+}
+function startLoads(route:string) {
+  if (route==="home") void loadAvailability();
+  if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); }
+  if (route==="workouts") void loadWorkouts();
+  if (route==="progress") void loadProgress();
+  if (route==="nutrition") void loadDiet();
+  if (route==="membership") void loadMembership();
+  if (route==="profile") void loadProfile();
+}
+function render() {
+  let route=location.hash.slice(1)|| (loggedIn()?"dashboard":"home");
+  if (isPage(route) && !loggedIn()) { route="signin"; history.replaceState(null,"","#signin"); }
+  if ((route==="signin"||route==="register") && loggedIn()) { route="dashboard"; history.replaceState(null,"","#dashboard"); }
+  if (!isPage(route)&&!["home","signin","register"].includes(route)) route="home";
+  activeRoute=route;
+  document.title = route==="home"?"QuietFit — Train smarter.": `${pages.find(([key])=>key===route)?.[1] || (route==="register"?"Create account":"Sign in")} | QuietFit`;
+  clearInterval(timer);
+  activeWorkout=null;
+  startedAt=null;
+  if (route==="signin"||route==="register") showLogin(route==="register");
+  else if (isPage(route)) app.innerHTML=shell(route);
+  else app.innerHTML=home();
+  startLoads(route);
+}
+function refreshWorkoutCards() {
+  const region=document.querySelector("#workout-results");
+  if (region) region.innerHTML=showResource(workouts,"workouts","refresh-workouts",workoutCards);
+}
+function closeWorkout() {
+  document.querySelector<HTMLDialogElement>("#workout-dialog")?.close();
+  clearInterval(timer);
+  startedAt=null; activeWorkout=null;
+}
+function renderWorkoutDetail(workout:Workout) {
+  const detail=document.querySelector("#workout-detail");
+  if (!detail) return;
+  detail.innerHTML=`<div class="between"><span class="tag">${esc(statusText(workout.difficulty||"Workout"))}</span><button class="btn btn-ghost small-btn" aria-label="Close workout" data-action="close-workout">${icon("close")}</button></div><div class="tile-icon detail-icon">${icon("workouts")}</div><h2>${esc(workout.name)}</h2><p class="detail-description">${esc(workout.description||"")}</p><div class="detail-stats"><div><small>Duration</small><strong>${num(workout.duration_minutes)} min</strong></div><div><small>Estimated calories</small><strong>${num(workout.calories_burned)} kcal</strong></div></div>
+    ${startedAt===null?`<button class="btn btn-primary" data-action="begin-workout">Begin workout</button>`:`<div class="session-clock" id="session-clock">00:00</div><p class="tiny">Session timer runs locally in this tab. It does not create a backend workout record.</p><button class="btn btn-primary" data-action="finish-workout">Finish workout</button>`}`;
+}
+function openWorkout(id:number) {
+  const workout=workouts.data?.find(w=>w.id===id);
+  const dialog=document.querySelector<HTMLDialogElement>("#workout-dialog");
+  if (!workout||!dialog) return;
+  activeWorkout=workout; startedAt=null; renderWorkoutDetail(workout);
+  dialog.showModal();
+  dialog.addEventListener("close",()=>{ clearInterval(timer); startedAt=null; activeWorkout=null; },{once:true});
+}
+document.addEventListener("click", e=>{
+  const target=e.target as HTMLElement;
+  const scroll=target.closest<HTMLElement>("[data-scroll]");
+  if(scroll){e.preventDefault();document.getElementById(scroll.dataset.scroll||"")?.scrollIntoView({behavior:"smooth"});return;}
+  const button=target.closest<HTMLElement>("[data-action]");
+  if (!button) return;
+  const action=button.dataset.action;
+  switch(action){
+    case "logout":logout();break;
+    case "menu":document.querySelector("#drawer")?.classList.add("open");break;
+    case "close-menu":document.querySelector("#drawer")?.classList.remove("open");break;
+    case "refresh-availability":void loadAvailability(true);break;
+    case "refresh-workouts":void loadWorkouts(true);break;
+    case "refresh-progress":void loadProgress(true);break;
+    case "refresh-diet":void loadDiet(true);break;
+    case "refresh-membership":void loadMembership(true);break;
+    case "refresh-profile":void loadProfile(true);break;
+    case "filter":
+      workoutFilter=button.dataset.value||"all";
+      document.querySelectorAll(".tab").forEach(el=>el.classList.toggle("active",(el as HTMLElement).dataset.value===workoutFilter));
+      refreshWorkoutCards();break;
+    case "open-workout":openWorkout(Number(button.dataset.id));break;
+    case "close-workout":closeWorkout();break;
+    case "begin-workout":
+      if(activeWorkout){startedAt=Date.now();renderWorkoutDetail(activeWorkout);timer=setInterval(()=>{ const s=Math.floor((Date.now()-(startedAt||Date.now()))/1000);const clock=document.querySelector("#session-clock");if(clock)clock.textContent=`${Math.floor(s/60).toString().padStart(2,"0")}:${(s%60).toString().padStart(2,"0")}`; },1000);}break;
+    case "finish-workout":closeWorkout();toast("Workout session ended.");break;
+  }
+});
+document.addEventListener("input",e=>{
+  const el=e.target as HTMLInputElement;
+  if(el.id==="workout-search"){workoutSearch=el.value;refreshWorkoutCards();}
+});
+document.addEventListener("submit",e=>{
+  const form=e.target as HTMLFormElement;
+  if(form.id==="global-search"){e.preventDefault();workoutSearch=String(new FormData(form).get("search")||"");workoutFilter="all";if(activeRoute==="workouts")refreshContent();else location.hash="workouts";}
+});
+window.addEventListener("hashchange",()=>{render();window.scrollTo({top:0,behavior:"instant"});});
+setInterval(()=>{if(activeRoute==="home"||activeRoute==="dashboard")void loadAvailability(true);},30000);
+render();

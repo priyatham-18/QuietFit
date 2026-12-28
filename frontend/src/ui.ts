@@ -1,0 +1,34 @@
+const paths: Record<string, string> = {
+  dashboard:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+  workouts:'<path d="M6 8v8m12-8v8M3 10v4m18-4v4M6 12h12M8 6h2v12H8zm6 0h2v12h-2z"/>',
+  progress:'<path d="M4 19V5m0 14h16M7 15l4-5 4 3 5-7"/>',
+  nutrition:'<path d="M8 3v9a3 3 0 0 0 6 0V3m-3 0v8m0 4v6m7-18v18m0-18c2 2 3 5 3 8h-3"/>',
+  membership:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/>',
+  profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  users:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v2"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  search:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  home:'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
+  logout:'<path d="M10 17l5-5-5-5m5 5H3m11-9h7v18h-7"/>',
+  scale:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 10a5 5 0 0 1 10 0m-5 0 2-3"/>',
+  activity:'<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.01"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2 7m2-12v5h-5"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+};
+export const icon = (name: string) => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">${paths[name] || paths.activity}</svg></span>`;
+export const brand = () => '<a class="brand" href="#home" aria-label="QuietFit home"><span class="mark">Q</span><span>Quiet<em>Fit</em></span></a>';
+export const esc = (value: unknown) => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+export const fmtDate = (value?: string | null) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.valueOf()) ? "—" : d.toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" });
+};
+export const numberValue = (value: unknown, decimal = 0) =>
+  value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value).toFixed(decimal) : "—";

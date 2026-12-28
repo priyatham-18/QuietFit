@@ -1,547 +1,80 @@
-import "./style.css";
-
-export const showLogin = () => {
-
-  const app = document.querySelector<HTMLDivElement>("#app");
-
-  if (!app) return;
-
-
-  // =====================================
-  // LOGIN SCREEN
-  // =====================================
-
-  app.innerHTML = `
-    <div class="login-page">
-
-      <div class="login-card">
-
-        <div class="login-logo">
-          <span class="logo-icon">Q</span>
-          <span>QuietFit</span>
-        </div>
-
-        <h1 id="authTitle">
-          Welcome back
-        </h1>
-
-        <p class="login-subtitle" id="authSubtitle">
-          Sign in to continue your fitness journey.
-        </p>
-
-
-        <form id="authForm">
-
-          <div id="nameField" style="display: none;">
-
-            <label for="name">
-              Name
-            </label>
-
-            <input
-              id="name"
-              type="text"
-              placeholder="Enter your name"
-            />
-
-          </div>
-
-
-          <label for="email">
-            Email
-          </label>
-
-          <input
-            id="email"
-            type="email"
-            placeholder="Enter your email"
-            required
-          />
-
-
-          <label for="password">
-            Password
-          </label>
-
-          <input
-            id="password"
-            type="password"
-            placeholder="Enter your password"
-            required
-          />
-
-
-          <button
-            type="submit"
-            class="primary-btn login-btn"
-            id="authButton"
-          >
-            Login
-          </button>
-
-
-          <p
-            id="authMessage"
-            class="login-message"
-          ></p>
-
-        </form>
-
-
-        <p class="auth-switch">
-
-          <span id="switchText">
-            Don't have an account?
-          </span>
-
-          <button
-            type="button"
-            id="switchAuth"
-            class="text-btn"
-          >
-            Create Account
-          </button>
-
-        </p>
-
-      </div>
-
-    </div>
-  `;
-
-
-  // =====================================
-  // ELEMENTS
-  // =====================================
-
-  const authForm =
-    document.querySelector<HTMLFormElement>(
-      "#authForm"
-    );
-
-  const nameField =
-    document.querySelector<HTMLDivElement>(
-      "#nameField"
-    );
-
-  const nameInput =
-    document.querySelector<HTMLInputElement>(
-      "#name"
-    );
-
-  const emailInput =
-    document.querySelector<HTMLInputElement>(
-      "#email"
-    );
-
-  const passwordInput =
-    document.querySelector<HTMLInputElement>(
-      "#password"
-    );
-
-  const authButton =
-    document.querySelector<HTMLButtonElement>(
-      "#authButton"
-    );
-
-  const authTitle =
-    document.querySelector<HTMLHeadingElement>(
-      "#authTitle"
-    );
-
-  const authSubtitle =
-    document.querySelector<HTMLParagraphElement>(
-      "#authSubtitle"
-    );
-
-  const authMessage =
-    document.querySelector<HTMLParagraphElement>(
-      "#authMessage"
-    );
-
-  const switchText =
-    document.querySelector<HTMLSpanElement>(
-      "#switchText"
-    );
-
-  const switchAuth =
-    document.querySelector<HTMLButtonElement>(
-      "#switchAuth"
-    );
-
-
-  // =====================================
-  // LOGIN / REGISTER MODE
-  // =====================================
-
-  let isRegisterMode = false;
-
-
-  switchAuth?.addEventListener(
-    "click",
-    () => {
-
-      isRegisterMode = !isRegisterMode;
-
-
-      if (isRegisterMode) {
-
-        // REGISTER MODE
-
-        nameField!.style.display = "block";
-
-        nameInput!.required = true;
-
-        authTitle!.textContent =
-          "Create your account";
-
-        authSubtitle!.textContent =
-          "Start your QuietFit fitness journey.";
-
-        authButton!.textContent =
-          "Create Account";
-
-        switchText!.textContent =
-          "Already have an account?";
-
-        switchAuth!.textContent =
-          "Login";
-
-        authMessage!.textContent = "";
-
-
-      } else {
-
-        // LOGIN MODE
-
-        nameField!.style.display = "none";
-
-        nameInput!.required = false;
-
-        authTitle!.textContent =
-          "Welcome back";
-
-        authSubtitle!.textContent =
-          "Sign in to continue your fitness journey.";
-
-        authButton!.textContent =
-          "Login";
-
-        switchText!.textContent =
-          "Don't have an account?";
-
-        switchAuth!.textContent =
-          "Create Account";
-
-        authMessage!.textContent = "";
-
-      }
-
+import { api, saveSession, type LoginResult } from "./api";
+import { brand, icon } from "./ui";
+
+export function showLogin(register = false) {
+  const app = document.querySelector<HTMLDivElement>("#app")!;
+  app.innerHTML = `<main class="auth-shell">
+    <aside class="auth-visual">${brand()}<div>
+      <h2>Better habits.<br><span>Stronger you.</span></h2>
+      <p>Find the right time to train and keep every session moving forward.</p>
+    </div></aside>
+    <section class="auth-content"><div class="auth-box">
+      <a class="backtop" href="#home">Back to home</a>
+      <h1>${register ? "Create your account." : "Welcome back."}</h1>
+      <p>${register ? "Start your QuietFit fitness journey." : "Sign in to continue your QuietFit journey."}</p>
+      <form id="authForm" class="auth-fields">
+        ${register ? '<label class="field">Full name<input name="name" id="name" type="text" autocomplete="name" required maxlength="100" placeholder="Your name"></label>' : ""}
+        <label class="field">Email address<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label class="field">Password<div class="password-field"><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" required placeholder="Enter your password"><button id="passwordToggle" class="password-toggle" type="button" aria-label="Show password">${icon("eye")}</button></div></label>
+        <button class="btn btn-primary" type="submit" id="authButton">${register ? "Create account" : "Sign in"}</button>
+        <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+      </form>
+      <div class="auth-switch">${register ? "Already have an account? <a href='#signin'>Sign in</a>" : "New to QuietFit? <a href='#register'>Create an account</a>"}</div>
+    </div></section>
+  </main>`;
+  const form = document.querySelector<HTMLFormElement>("#authForm")!;
+  const button = document.querySelector<HTMLButtonElement>("#authButton")!;
+  const message = document.querySelector<HTMLParagraphElement>("#authMessage")!;
+  const password = document.querySelector<HTMLInputElement>("#password")!;
+  const toggle = document.querySelector<HTMLButtonElement>("#passwordToggle")!;
+  toggle.addEventListener("click", () => {
+    const showing = password.type === "text";
+    password.type = showing ? "password" : "text";
+    toggle.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const fields = new FormData(form);
+    const name = String(fields.get("name") || "").trim();
+    const email = String(fields.get("email") || "").trim();
+    const password = String(fields.get("password") || "");
+    if (!email || !password || (register && !name)) {
+      message.textContent = "Please fill in all required fields.";
+      return;
     }
-  );
-
-
-  // =====================================
-  // FORM SUBMIT
-  // =====================================
-
-  authForm?.addEventListener(
-    "submit",
-    async (event) => {
-
-      event.preventDefault();
-
-
-      const name =
-        nameInput?.value.trim();
-
-      const email =
-        emailInput?.value.trim();
-
-      const password =
-        passwordInput?.value;
-
-
-      if (!email || !password) {
-
-        authMessage!.textContent =
-          "Please enter email and password.";
-
+    button.disabled = true;
+    button.textContent = register ? "Creating account…" : "Signing in…";
+    message.textContent = "";
+    let registered = false;
+    try {
+      let result: LoginResult | undefined;
+      if (register) {
+        const response = await api<Partial<LoginResult>>("/users/register", {
+          method: "POST", body: JSON.stringify({ name, email, password, role: "member" }),
+        });
+        registered = true;
+        if (response.token && response.user) result = response as LoginResult;
+      }
+      if (!result) result = await api<LoginResult>("/users/login", {
+        method: "POST", body: JSON.stringify({ email, password }),
+      });
+      if (!result.token || !result.user) throw new Error("The server did not return a valid session.");
+      saveSession(result);
+      window.location.hash = "dashboard";
+    } catch (error) {
+      message.textContent = registered
+        ? "Account created, but automatic sign-in failed. Please sign in using your new account."
+        : error instanceof Error ? error.message : "Unable to connect to QuietFit.";
+      if (registered) {
+        button.textContent = "Sign in";
+        button.disabled = false;
+        button.type = "button";
+        button.addEventListener("click", () => { window.location.hash = "signin"; }, { once: true });
         return;
-
       }
-
-
-      if (
-        isRegisterMode &&
-        !name
-      ) {
-
-        authMessage!.textContent =
-          "Please enter your name.";
-
-        return;
-
-      }
-
-
-      try {
-
-        authButton!.disabled = true;
-
-        authButton!.textContent =
-          isRegisterMode
-            ? "Creating Account..."
-            : "Logging in...";
-
-
-        // =====================================
-        // REGISTER
-        // =====================================
-
-        if (isRegisterMode) {
-
-          const registerResponse =
-            await fetch(
-              "http://localhost:5000/api/users/register",
-              {
-                method: "POST",
-
-                headers: {
-                  "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                  name,
-                  email,
-                  password,
-                  role: "member"
-                })
-              }
-            );
-
-
-          const registerData =
-            await registerResponse.json();
-
-
-          if (!registerResponse.ok) {
-
-            authMessage!.textContent =
-              registerData.message ||
-              "Registration failed.";
-
-            authButton!.disabled = false;
-
-            authButton!.textContent =
-              "Create Account";
-
-            return;
-
-          }
-
-
-          // If registration returns a token,
-          // save it immediately.
-
-          if (registerData.token) {
-
-            localStorage.setItem(
-              "quietfit_token",
-              registerData.token
-            );
-
-          }
-
-
-          if (registerData.user) {
-
-            localStorage.setItem(
-              "quietfit_user",
-              JSON.stringify(
-                registerData.user
-              )
-            );
-
-          }
-
-
-          // If registration doesn't return
-          // a token, automatically login.
-
-          if (!registerData.token) {
-
-            const loginResponse =
-              await fetch(
-                "http://localhost:5000/api/users/login",
-                {
-                  method: "POST",
-
-                  headers: {
-                    "Content-Type":
-                      "application/json"
-                  },
-
-                  body: JSON.stringify({
-                    email,
-                    password
-                  })
-                }
-              );
-
-
-            const loginData =
-              await loginResponse.json();
-
-
-            if (!loginResponse.ok) {
-
-              authMessage!.textContent =
-                "Account created. Please login.";
-
-              isRegisterMode = false;
-
-              switchAuth!.click();
-
-              authButton!.disabled = false;
-
-              return;
-
-            }
-
-
-            localStorage.setItem(
-              "quietfit_token",
-              loginData.token
-            );
-
-
-            localStorage.setItem(
-              "quietfit_user",
-              JSON.stringify(
-                loginData.user
-              )
-            );
-
-          }
-
-
-          authMessage!.textContent =
-            "Account created successfully!";
-
-
-          setTimeout(() => {
-
-            window.location.reload();
-
-          }, 500);
-
-
-          return;
-
-        }
-
-
-        // =====================================
-        // LOGIN
-        // =====================================
-
-        const response =
-          await fetch(
-            "http://localhost:5000/api/users/login",
-            {
-              method: "POST",
-
-              headers: {
-                "Content-Type":
-                  "application/json"
-              },
-
-              body: JSON.stringify({
-                email,
-                password
-              })
-            }
-          );
-
-
-        const data =
-          await response.json();
-
-
-        if (!response.ok) {
-
-          authMessage!.textContent =
-            data.message ||
-            "Invalid email or password.";
-
-          authButton!.disabled = false;
-
-          authButton!.textContent =
-            "Login";
-
-          return;
-
-        }
-
-
-        // Save JWT
-
-        localStorage.setItem(
-          "quietfit_token",
-          data.token
-        );
-
-
-        // Save user
-
-        localStorage.setItem(
-          "quietfit_user",
-          JSON.stringify(
-            data.user
-          )
-        );
-
-
-        console.log(
-          "QuietFit Login:",
-          data
-        );
-
-
-        authMessage!.textContent =
-          "Login successful!";
-
-
-        setTimeout(() => {
-
-          window.location.reload();
-
-        }, 500);
-
-
-      } catch (error) {
-
-        console.error(
-          "Authentication error:",
-          error
-        );
-
-
-        authMessage!.textContent =
-          "Unable to connect to server.";
-
-
-        authButton!.disabled = false;
-
-        authButton!.textContent =
-          isRegisterMode
-            ? "Create Account"
-            : "Login";
-
-      }
-
+      button.disabled = false;
+      button.textContent = register ? "Create account" : "Sign in";
     }
-  );
-
-};
+  });
+}
