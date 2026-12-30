@@ -1,4 +1,12 @@
 const paths: Record<string, string> = {
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  droplet:'<path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z"/>',
+  flame:'<path d="M12 22a7 7 0 0 0 7-7c0-3-2-6-4-8 .1 3-1 4-2 4C14 6 10 3 9 2c.4 5-4 8-4 13a7 7 0 0 0 7 7z"/><path d="M12 22c-2-1-3-3-2-5 1 1 2 1 3-2 2 2 2 5-1 7"/>',
+  leaf:'<path d="M20 4c-7 0-14 3-14 10a5 5 0 0 0 5 5c7 0 10-8 9-15zM4 20l9-9"/>',
+  camera:'<rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6l2-3h4l2 3"/><circle cx="12" cy="13" r="4"/>',
+  upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
+  edit:'<path d="m4 16 12-12 4 4L8 20H4v-4zM14 6l4 4"/>',
+  trash:'<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
   ai:'<path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3.5 3.5m7 7L19 19m0-14-3.5 3.5m-7 7L5 19"/><circle cx="12" cy="12" r="4"/>',
   attendance:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/>',
   dashboard:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',

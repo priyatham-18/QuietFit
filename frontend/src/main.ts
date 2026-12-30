@@ -1,6 +1,7 @@
 import "./style.css";
 import { renderAILab, initAILab } from "./aiLab";
 import { stopPose } from "./poseCoach";
+import { renderNutrition,initNutrition,stopNutrition } from "./nutrition";
 import { muscleMode, setMuscleMode, renderMuscleExplorer, renderWorkoutViewToggle } from "./muscleExplorer";
 import { showLogin } from "./login";
 import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
@@ -11,7 +12,6 @@ type Workout = { id: number; name: string; description?: string; difficulty?: st
 type Progress = { id: number; weight?: number | null; bmi?: number | null; body_fat?: number | null; waist_cm?: number | null; chest_cm?: number | null; workout_score?: number | null; recorded_at: string };
 type Visit = { id:number; check_in:string; check_out:string|null };
 type Attendance = { activeVisit:Visit|null; visits:Visit[] };
-type Diet = { plan_name: string; daily_calories?: number; protein_grams?: number; carbs_grams?: number; fats_grams?: number; dietary_preference?: string; description?: string };
 type Membership = { membership_type: string; start_date: string; end_date: string; status: string };
 type Resource<T> = { data: T | null; status: "idle"|"loading"|"ready"|"empty"|"error"; message: string };
 const resource = <T>(): Resource<T> => ({ data:null, status:"idle", message:"" });
@@ -20,7 +20,6 @@ const workouts = resource<Workout[]>();
 const progress = resource<Progress[]>();
 const attendance = resource<Attendance>();
 let attendanceBusy = false;
-const diet = resource<Diet>();
 const membership = resource<Membership>();
 const profile = resource<User>();
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -75,7 +74,7 @@ function refreshContent() {
   if (activeRoute === "home") {
     const peek = document.querySelector("#home-occupancy");
     if (peek) peek.innerHTML = homePeek();
-  } else if (isPage(activeRoute) && activeRoute!=="ai") {
+  } else if (isPage(activeRoute) && activeRoute!=="ai" && activeRoute!=="nutrition") {
     const region = document.querySelector<HTMLElement>("#page-body");
     if (region) region.innerHTML = renderPage(activeRoute);
     const sidebarName = document.querySelector("#sidebar-name");
@@ -130,9 +129,6 @@ function loadProgress(force=false) {
 function loadAttendance(force=false) {
   return load(attendance, () => api<Attendance>("/attendance", {}, true), true, force);
 }
-function loadDiet(force=false) {
-  return load(diet, async () => (await api<{dietPlan:Diet}>("/diet", {}, true)).dietPlan, true, force);
-}
 function loadMembership(force=false) {
   return load(membership, async () => (await api<{membership:Membership}>("/membership", {}, true)).membership, true, force);
 }
@@ -169,7 +165,7 @@ function home() {
     <aside class="hero-peek" id="home-occupancy" aria-live="polite">${homePeek()}</aside></div></section>
     <div class="wrap featurestrip">${[["users","Find a quieter gym","Check current availability and plan your visit."],["workouts","Organize your training","Explore your workout library."],["progress","See your progress","Review your fitness measurements and records."]].map(([i,h,p])=>`<div class="featuremini">${icon(i)}<div><b>${h}</b><p>${p}</p></div></div>`).join("")}</div>
     <section class="section wrap" id="features"><div class="section-heading"><h2>Built around your fitness routine.</h2><p>Everything you need to stay organized, from your next workout to your personal fitness records.</p></div>
-    <div class="features">${[["users","Gym occupancy","See current gym capacity and available spaces."],["workouts","Workout library","Browse training sessions by difficulty and find your next workout."],["progress","Progress tracking","Review your body measurements and workout scores."],["nutrition","Nutrition plan","View your assigned nutrition plan, when available."],["membership","Membership","Check your membership type, status and validity."],["profile","Personal profile","View your QuietFit account details."]].map(([i,h,p])=>`<article class="card feature-card"><div class="symbol">${icon(i)}</div><h3>${h}</h3><p>${p}</p></article>`).join("")}</div></section>
+    <div class="features">${[["users","Gym occupancy","See current gym capacity and available spaces."],["workouts","Workout library","Browse training sessions by difficulty and find your next workout."],["progress","Progress tracking","Review your body measurements and workout scores."],["nutrition","Nutrition tracker","Log meals, protein, fibre and water, and review your daily nutrition."],["membership","Membership","Check your membership type, status and validity."],["profile","Personal profile","View your QuietFit account details."]].map(([i,h,p])=>`<article class="card feature-card"><div class="symbol">${icon(i)}</div><h3>${h}</h3><p>${p}</p></article>`).join("")}</div></section>
     <section class="wrap"><div class="cta"><div><h2>Make every session count.</h2><p>Your training, your time, your progress.</p></div><a class="btn" href="${account?"#dashboard":"#register"}">${account?"Open dashboard":"Create your account"}</a></div></section></main>
     <footer class="footer"><div class="wrap">${brand()}<p>QuietFit · Train smarter. Live better.</p></div></footer>`;
 }
@@ -309,10 +305,6 @@ function progressPage() {
     <div class="dash-lower"><article class="card"><div class="card-head"><h3>Body measurements</h3></div><div class="record-row"><span class="tiny">Waist</span><strong>${latest?num(latest.waist_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Chest</span><strong>${latest?num(latest.chest_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Last recorded</span><strong>${latest?esc(fmtDate(latest.recorded_at)):"—"}</strong></div></article>
     <article class="card"><div class="card-head"><h3>Check-in history</h3><span class="tag">${progress.data?.length ?? 0} records</span></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d))}</article></div>`;
 }
-function nutritionPage() {
-  return intro("Nutrition","Review your assigned nutrition plan.",`<button class="btn btn-ghost small-btn" data-action="refresh-diet">${icon("refresh")} Refresh</button>`) +
-    `<article class="card">${showResource(diet,"nutrition plan","refresh-diet",d=>`<div class="card-head"><div><h3>${esc(d.plan_name)}</h3><p>Plan recorded in your QuietFit account</p></div><span class="tag">${esc(d.dietary_preference||"Assigned plan")}</span></div><div class="metrics nutrition-metrics">${metric("nutrition","Energy",num(d.daily_calories)+" kcal","Recorded plan value")}${metric("target","Protein",num(d.protein_grams)+" g","Recorded plan value")}${metric("activity","Carbohydrates",num(d.carbs_grams)+" g","Recorded plan value")}${metric("activity","Fats",num(d.fats_grams)+" g","Recorded plan value")}</div>${d.description?`<div class="auth-info">${esc(d.description)}</div>`:""}`)}</article>`;
-}
 function membershipPage() {
   return intro("Membership","Your current membership information.",`<button class="btn btn-ghost small-btn" data-action="refresh-membership">${icon("refresh")} Refresh</button>`) +
     `<article class="card">${showResource(membership,"membership","refresh-membership",m=>`<div class="card-head"><span class="tag">${esc(statusText(m.status))}</span><div class="tile-icon">${icon("membership")}</div></div><h2 class="plan">${esc(m.membership_type)}</h2><div class="record-row"><span class="tiny">Status</span><b>${esc(statusText(m.status))}</b></div><div class="record-row"><span class="tiny">Start date</span><b>${esc(fmtDate(m.start_date))}</b></div><div class="record-row"><span class="tiny">End date</span><b>${esc(fmtDate(m.end_date))}</b></div>`)}</article>`;
@@ -323,7 +315,7 @@ function profilePage() {
     <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
 }
 function renderPage(page:Page) {
-  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
+  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:renderNutrition,membership:membershipPage,profile:profilePage};
   return renderers[page]();
 }
 function startLoads(route:string) {
@@ -333,7 +325,7 @@ function startLoads(route:string) {
   if (route==="workouts") void loadWorkouts();
   if (route==="ai") initAILab();
   if (route==="progress") void loadProgress();
-  if (route==="nutrition") void loadDiet();
+  if (route==="nutrition") initNutrition();
   if (route==="membership") void loadMembership();
   if (route==="profile") void loadProfile();
 }
@@ -343,6 +335,7 @@ function render() {
   if ((route==="signin"||route==="register") && loggedIn()) { route="dashboard"; history.replaceState(null,"","#dashboard"); }
   if (!isPage(route)&&!["home","signin","register"].includes(route)) route="home";
   if(activeRoute==="ai")stopPose();
+  if(activeRoute==="nutrition")stopNutrition();
   activeRoute=route;
   document.title = route==="home"?"QuietFit — Train smarter.": `${pages.find(([key])=>key===route)?.[1] || (route==="register"?"Create account":"Sign in")} | QuietFit`;
   clearInterval(timer);
@@ -396,7 +389,6 @@ document.addEventListener("click", e=>{
     case "refresh-workouts":void loadWorkouts(true);break;
     case "workout-view":setMuscleMode(button.dataset.value==="library"?"library":"explorer");refreshContent();break;
     case "refresh-progress":void loadProgress(true);break;
-    case "refresh-diet":void loadDiet(true);break;
     case "refresh-membership":void loadMembership(true);break;
     case "refresh-profile":void loadProfile(true);break;
     case "filter":

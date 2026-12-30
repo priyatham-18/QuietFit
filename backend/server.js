@@ -22,6 +22,7 @@ const aiRoutes = require("./routes/aiRoutes");
 const aiLabRoutes = require("./routes/aiLabRoutes");
 
 const dietRoutes = require("./routes/dietRoutes");
+const nutritionRoutes = require("./routes/nutritionRoutes");
 
 const templateRoutes = require("./routes/templatesRoutes");
 
@@ -85,6 +86,7 @@ app.use("/api/ai/lab", aiLabRoutes);
 app.use("/api/ai", aiRoutes);
 
 app.use("/api/diet", dietRoutes);
+app.use("/api/nutrition", nutritionRoutes);
 
 app.use("/api/templates", templateRoutes);
 
