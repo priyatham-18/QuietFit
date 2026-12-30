@@ -8,6 +8,7 @@ export function stopPose(){
   stream?.getTracks().forEach(t=>t.stop());stream=null;
   detector?.close();detector=null;
   const video=document.querySelector<HTMLVideoElement>("#pose-video");if(video)video.srcObject=null;
+  const canvas=document.querySelector<HTMLCanvasElement>("#pose-canvas");canvas?.getContext("2d")?.clearRect(0,0,canvas.width,canvas.height);
 }
 function angle(a:Land,b:Land,c:Land){
   const u=[a.x-b.x,a.y-b.y],v=[c.x-b.x,c.y-b.y];const denom=Math.hypot(...u)*Math.hypot(...v);
@@ -18,7 +19,7 @@ export async function startPose(){
   const video=document.querySelector<HTMLVideoElement>("#pose-video"),canvas=document.querySelector<HTMLCanvasElement>("#pose-canvas"),status=document.querySelector<HTMLElement>("#pose-status"),count=document.querySelector<HTMLElement>("#pose-count"),select=document.querySelector<HTMLSelectElement>("#pose-exercise");
   if(!video||!canvas||!status||!count||!select)return;
   const exercise=select.value;reps=0;phase="ready";lastTime=0;count.textContent="0";
-  status.textContent="Loading the pose model…";
+  status.textContent="Preparing the camera…";
   try {
     if(!navigator.mediaDevices?.getUserMedia)throw Error("Camera access needs a secure browser connection.");
     // Pinned model runtime; downloaded only when the user chooses to start.
