@@ -61,9 +61,10 @@
   ];
   const frames=[...base,...base.slice(1,-1).reverse().map(f=>({...f,angle:360-f.angle,mirror:true,zones:f.zones.map(([key,x,y,rx,ry,tilt])=>[key,1-x,y,rx,ry,-tilt])}))];
   const cache=new Map();
-  function load(file){if(cache.has(file))return cache.get(file);const im=new Image();const data={image:im,ready:false,failed:false};cache.set(file,data);im.onload=()=>{data.ready=true;camera.active?.schedule();};im.onerror=()=>{data.failed=true;camera.active?.schedule();};im.src=new URL(file,ASSET_ROOT).href;return data;}
+  function load(file){if(cache.has(file))return cache.get(file);const im=new Image();im.decoding="async";const data={image:im,ready:false,failed:false};cache.set(file,data);im.src=new URL(file,ASSET_ROOT).href;im.decode().then(()=>{data.ready=true;camera.active?.schedule();},()=>{data.failed=true;camera.active?.schedule();});return data;}
   for(const f of base)load(f.file);
   const camera={angle:0,target:0,zoom:1,targetZoom:1,active:null};
+  const reducedMotion=matchMedia("(prefers-reduced-motion:reduce)");
   function neighbors(a){a=wrap(a);for(let i=0;i<frames.length;i++){const f=frames[i],n=frames[(i+1)%frames.length],end=i===frames.length-1?360:n.angle;if(a>=f.angle&&a<=end)return [f,n,(a-f.angle)/(end-f.angle)];}return[frames[0],frames[1],0];}
   function nearestAngle(a){let best=frames[0],d=Infinity;for(const f of frames){const n=Math.abs(closest(a,f.angle)-a);if(n<d){d=n;best=f;}}return closest(a,best.angle);}
   class QuietFitTurntable extends HTMLElement {
@@ -71,15 +72,18 @@
     constructor(){
       super();this.root=this.attachShadow({mode:"open"});
       this.root.innerHTML=`<style>
-        :host{display:block;position:relative;width:100%;height:100%;min-height:330px;overflow:hidden;border-radius:14px;background:#e1e2ea}
-        canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}canvas:focus-visible{outline:3px solid #628b26;outline-offset:-3px}
-        .badge,.hint,.reset{font:600 12px system-ui,sans-serif;border:1px solid #b1b7ac;border-radius:9px;background:#f8faf5e8;color:#284331;position:absolute;z-index:2;backdrop-filter:blur(8px)}
+        :host{display:block;position:relative;width:100%;height:100%;min-height:330px;overflow:hidden;border-radius:14px;isolation:isolate;contain:layout paint;background:linear-gradient(#dce0e9,#fafafa 50%,#dfdce5)}
+        .photos{position:absolute;inset:0;pointer-events:none;transform-origin:center;will-change:transform}.photo{position:absolute;left:50%;top:50%;width:var(--photo-size,100%);height:var(--photo-size,100%);object-fit:cover;opacity:0;visibility:hidden;user-select:none;pointer-events:none;transform-origin:center;max-width:none}.photo.live{visibility:visible;will-change:opacity}
+        canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}canvas:active{cursor:grabbing}canvas:focus-visible{outline:3px solid #628b26;outline-offset:-3px}
+        .badge,.hint,.reset{font:600 12px system-ui,sans-serif;border:1px solid #b1b7ac;border-radius:9px;background:#f8faf5e8;color:#284331;position:absolute;z-index:2;}
         .badge{top:13px;left:13px;padding:8px 10px;letter-spacing:.06em}.reset{top:13px;right:13px;padding:8px 11px;cursor:pointer}.reset:hover{background:#dcf7bd}
         .hint{bottom:13px;left:50%;transform:translateX(-50%);padding:7px 10px;white-space:nowrap;pointer-events:none;font-size:11px}
         .loading{position:absolute;inset:0;display:grid;place-content:center;font:600 14px system-ui,sans-serif;color:#384d39;background:#e3e5ec;pointer-events:none}.loading.hide{display:none}
         @media(max-width:400px){.hint{bottom:12px;font-size:10px}.badge{font-size:10px;padding:7px}.reset{font-size:11px;padding:7px}}
-      </style><canvas tabindex="0" role="img" aria-label="Interactive 360-degree fitness character. Drag left or right to rotate, tap a muscle, use arrow keys to turn or plus and minus to zoom."></canvas><span class="badge">360° VIEW</span><button class="reset" type="button" aria-label="Reset character view">Reset view</button><span class="hint">Drag to rotate · Tap a muscle</span><div class="loading">Loading character…</div>`;
-      this.canvas=this.root.querySelector("canvas");this.ctx=this.canvas.getContext("2d",{alpha:false});this.selected=this.getAttribute("selected")||"chest";this.hover=null;this.frame=0;this.drag=null;this.connected=false;
+      </style><div class="photos" aria-hidden="true"></div><canvas tabindex="0" role="img" aria-label="Interactive 360-degree fitness character. Drag left or right to rotate, tap a muscle, use arrow keys to turn or plus and minus to zoom."></canvas><span class="badge">360° VIEW</span><button class="reset" type="button" aria-label="Reset character view">Reset view</button><span class="hint">Drag to rotate · Tap a muscle</span><div class="loading">Loading character…</div>`;
+      this.canvas=this.root.querySelector("canvas");this.ctx=this.canvas.getContext("2d");this.photos=this.root.querySelector(".photos");this.loading=this.root.querySelector(".loading");this.layers=new Map();this.liveLayers=new Set();this.renderedZoom=0;this.overlayKey="";this.metrics=null;this.lastTick=0;
+      for(const f of frames){const im=new Image();im.alt="";im.className="photo";im.decoding="async";im.draggable=false;im.style.transform=`translate(-50%,-50%) scale(${f.mirror?-f.scale:f.scale},${f.scale})`;im.src=new URL(f.file,ASSET_ROOT).href;this.photos.append(im);this.layers.set(f,im);im.decode().then(()=>this.schedule(),()=>{});}
+      this.selected=this.getAttribute("selected")||"chest";this.hover=null;this.frame=0;this.drag=null;this.connected=false;
     }
     connectedCallback(){
       if(this.connected){camera.active=this;this.schedule();return;}
@@ -87,41 +91,57 @@
       this.root.querySelector(".reset").addEventListener("click",()=>this.reset(),opt);
       c.addEventListener("pointerdown",e=>{if(e.button!==0&&e.pointerType==="mouse")return;c.setPointerCapture(e.pointerId);this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.clientX,startY:e.clientY,moved:false,last:performance.now(),vx:0};c.style.cursor="grabbing";this.hover=null;this.schedule();},opt);
       c.addEventListener("pointermove",e=>{
-        if(this.drag?.id===e.pointerId){const d=this.drag,dx=e.clientX-d.x,now=performance.now();if(Math.hypot(e.clientX-d.start,e.clientY-d.startY)>5)d.moved=true;if(d.moved){camera.target+=dx*.78;d.vx=dx/Math.max(12,now-d.last);d.last=now;this.schedule()}d.x=e.clientX;d.y=e.clientY;}
+        if(this.drag?.id===e.pointerId){const d=this.drag,dx=e.clientX-d.x,now=performance.now();if(!d.moved&&Math.hypot(e.clientX-d.start,e.clientY-d.startY)>5){d.moved=true;camera.target+=(e.clientX-d.start)*.78;}else if(d.moved){camera.target+=dx*.78;}if(d.moved){d.vx=dx/Math.max(8,now-d.last);d.last=now;this.schedule()}d.x=e.clientX;d.y=e.clientY;}
         else if(e.pointerType==="mouse"){const h=this.pick(e.clientX,e.clientY);if(h!==this.hover){this.hover=h;c.style.cursor=h?"pointer":"grab";this.schedule()}}
       },opt);
       c.addEventListener("pointerup",e=>{const d=this.drag;if(!d||d.id!==e.pointerId)return;this.drag=null;c.style.cursor="grab";
-        if(d.moved){camera.target=nearestAngle(camera.target+clamp(d.vx*15,-20,20));this.schedule();}
+        if(d.moved){camera.target=nearestAngle(camera.target+clamp(d.vx*8,-10,10));this.schedule();}
         else {const key=this.pick(e.clientX,e.clientY);if(key){this.setAttribute("selected",key);this.dispatchEvent(new CustomEvent("muscle-select",{detail:{muscle:key},bubbles:true,composed:true}));}}},opt);
       c.addEventListener("pointercancel",()=>{this.drag=null;camera.target=nearestAngle(camera.target);this.schedule()},opt);
       c.addEventListener("pointerleave",()=>{this.hover=null;this.schedule()},opt);
       c.addEventListener("wheel",e=>{if(!e.ctrlKey&&document.activeElement!==this)return;e.preventDefault();camera.targetZoom=clamp(camera.targetZoom*Math.exp(-e.deltaY*.001),.86,1.55);this.schedule()},{signal:opt.signal,passive:false});
       c.addEventListener("keydown",e=>{switch(e.key){case"ArrowLeft":camera.target=nearestAngle(camera.target-31);break;case"ArrowRight":camera.target=nearestAngle(camera.target+31);break;case"+":case"=":camera.targetZoom=clamp(camera.targetZoom+.12,.86,1.55);break;case"-":camera.targetZoom=clamp(camera.targetZoom-.12,.86,1.55);break;case"Home":this.reset();break;default:return}e.preventDefault();this.schedule()},opt);
-      this.ro=new ResizeObserver(()=>this.schedule());this.ro.observe(this);this.schedule();
+      this.ro=new ResizeObserver(()=>{this.resize();this.schedule()});this.ro.observe(this);this.resize();this.schedule();
     }
     disconnectedCallback(){queueMicrotask(()=>{if(!this.isConnected){this.connected=false;this.abort?.abort();this.ro?.disconnect();if(this.frame)cancelAnimationFrame(this.frame);this.frame=0;if(camera.active===this)camera.active=null;}});}
     attributeChangedCallback(_,oldV,newV){if(oldV!==newV){this.selected=newV;this.schedule();}}
     reset(){camera.target=closest(camera.angle,0);camera.targetZoom=1;this.schedule();}
-    resize(){const r=this.canvas.getBoundingClientRect(),dpr=Math.min(2.5,Math.max(1.5,devicePixelRatio||1));const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}}
+    // Size the overlay once per container resize, rather than reading layout and
+    // reallocating a high-DPI photo canvas on every animation frame.
+    resize(){
+      const r=this.canvas.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));
+      this.metrics={w,h,cssW:r.width,cssH:r.height};
+      if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
+      this.photos.style.setProperty("--photo-size",Math.min(r.height,r.width/.68)+"px");this.overlayKey="";
+    }
     layout(f){
-      const w=this.canvas.width,h=this.canvas.height, side=Math.min(h,w/.68)*camera.zoom*f.scale;
+      const w=this.canvas.width,h=this.canvas.height,side=Math.min(h,w/.68)*camera.zoom*f.scale;
       return {x:(w-side)/2,y:(h-side)/2,side};
     }
-    drawFrame(f,opacity){
-      const entry=load(f.file);if(!entry.ready)return false;
-      const img=entry.image,ctx=this.ctx,{x,y,side}=this.layout(f),src=Math.min(img.naturalWidth,img.naturalHeight),sx=(img.naturalWidth-src)/2,sy=(img.naturalHeight-src)/2;
-      ctx.save();ctx.globalAlpha=opacity;ctx.translate(x+(f.mirror?side:0),y);if(f.mirror)ctx.scale(-1,1);ctx.drawImage(img,sx,sy,src,src,0,0,side,side);ctx.restore();return true;
-    }
     activeFrame(){const [a,b,t]=neighbors(camera.angle);return t<.5?a:b;}
-    draw(){
-      if(!this.isConnected||!this.ctx)return;this.resize();const ctx=this.ctx,w=this.canvas.width,h=this.canvas.height;
-      const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"#dce0e9");grad.addColorStop(.5,"#fafafa");grad.addColorStop(1,"#dfdce5");ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+    draw(moving){
+      if(!this.isConnected||!this.metrics)return;
       const [a,b,t]=neighbors(camera.angle),fade=t*t*(3-2*t);
-      // Blended adjacent captured angles while dragging; settle on a full sharp still.
-      let shown=this.drawFrame(a,1);if(fade>.015)shown=this.drawFrame(b,shown?fade:1)||shown;
-      if(!shown)shown=this.drawFrame(base[0],1);this.root.querySelector(".loading").classList.toggle("hide",shown);
-      if(!shown)return;
-      const f=this.activeFrame(),{x,y,side}=this.layout(f);this.visibleFrame=f;
+      // Adjacent decoded photographs are composited as image layers. Only opacity
+      // and transform change while dragging; the full-resolution photos are never
+      // repainted into a high-DPI canvas. The sharp original is shown at rest.
+      const ready=f=>{const im=this.layers.get(f);return cache.get(f.file)?.ready&&im.complete&&im.naturalWidth>0};
+      const next=new Map();
+      if(ready(a)&&ready(b)){if(fade<.999)next.set(a,1);if(fade>.001)next.set(b,fade);}
+      else if(ready(a))next.set(a,1);else if(ready(b))next.set(b,1);else if(ready(frames[0]))next.set(frames[0],1);
+      for(const f of this.liveLayers)if(!next.has(f)){const im=this.layers.get(f);im.style.opacity="0";im.classList.remove("live");}
+      // Explicit z-order keeps wraparound and backward motion consistent.
+      let z=1;for(const [f,opacity] of next){const im=this.layers.get(f);if(!this.liveLayers.has(f))im.classList.add("live");im.style.zIndex=String(z++);im.style.opacity=String(opacity);}
+      this.liveLayers=new Set(next.keys());
+      if(this.renderedZoom!==camera.zoom){this.photos.style.transform=`scale(${camera.zoom})`;this.renderedZoom=camera.zoom;}
+      if(this.loading.classList.contains("hide")!==Boolean(next.size))this.loading.classList.toggle("hide",Boolean(next.size));
+      const f=this.activeFrame();this.visibleFrame=f;
+      // Selection is redrawn only when it changes, and hidden during fast movement.
+      if(!this.ctx)return;
+      const key=moving||!next.size?"moving":`${f.angle}|${camera.zoom}|${this.selected}|${this.hover}`;
+      if(this.overlayKey===key)return;this.overlayKey=key;
+      const ctx=this.ctx,w=this.canvas.width,h=this.canvas.height;ctx.clearRect(0,0,w,h);if(moving||!next.size)return;
+      const {x,y,side}=this.layout(f);
       for(const [key,cx,cy,rx,ry,tilt] of f.zones){if(key!==this.selected&&key!==this.hover)continue;
         const selected=key===this.selected;ctx.save();ctx.translate(x+cx*side,y+cy*side);ctx.rotate(tilt*Math.PI/180);ctx.beginPath();ctx.ellipse(0,0,rx*side,ry*side,0,0,Math.PI*2);
         ctx.fillStyle=selected?"rgba(201,246,109,.29)":"rgba(201,246,109,.16)";ctx.fill();ctx.lineWidth=Math.max(1,side*.003);ctx.strokeStyle=selected?"rgba(79,118,33,.9)":"rgba(86,123,37,.65)";ctx.stroke();ctx.restore();
@@ -136,7 +156,17 @@
     }
     schedule(){
       if(!this.isConnected||this.frame)return;
-      this.frame=requestAnimationFrame(()=>{this.frame=0;const da=camera.target-camera.angle,dz=camera.targetZoom-camera.zoom,k=matchMedia("(prefers-reduced-motion:reduce)").matches?1:.22;camera.angle+=da*k;camera.zoom+=dz*k;if(Math.abs(da)<.12)camera.angle=camera.target;if(Math.abs(dz)<.001)camera.zoom=camera.targetZoom;this.draw();if(Math.abs(da)>.12||Math.abs(dz)>.001)this.schedule()});
+      this.frame=requestAnimationFrame(now=>{
+        this.frame=0;const dt=this.lastTick?clamp(now-this.lastTick,1,50):16.7;this.lastTick=now;
+        // Direct 1:1 tracking during a drag; frame-rate-independent easing only
+        // after release, keyboard movement, or reset.
+        const da=camera.target-camera.angle,dz=camera.targetZoom-camera.zoom,k=reducedMotion.matches||this.drag?.moved?1:1-Math.exp(-dt/45);
+        camera.angle+=da*k;camera.zoom+=dz*(reducedMotion.matches?1:1-Math.exp(-dt/65));
+        if(Math.abs(camera.target-camera.angle)<.18)camera.angle=camera.target;if(Math.abs(camera.targetZoom-camera.zoom)<.001)camera.zoom=camera.targetZoom;
+        const moving=camera.angle!==camera.target||camera.zoom!==camera.targetZoom;
+        this.draw(Boolean(this.drag?.moved)||moving);
+        if(moving)this.schedule();else this.lastTick=0;
+      });
     }
   }
   if(!customElements.get("quietfit-body"))customElements.define("quietfit-body",QuietFitTurntable);
