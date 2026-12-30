@@ -1,4 +1,5 @@
 import "./style.css";
+import { muscleMode, setMuscleMode, renderMuscleExplorer, renderWorkoutViewToggle } from "./muscleExplorer";
 import { showLogin } from "./login";
 import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
 import { brand, icon, esc, fmtDate, numberValue as num } from "./ui";
@@ -292,10 +293,11 @@ function workoutCards(all:Workout[]) {
 }
 function workoutsPage() {
   const filters = ["all","beginner","intermediate","advanced"];
-  return intro("Workouts","Explore available workout sessions and choose a routine that suits you.",`<button class="btn btn-ghost small-btn" data-action="refresh-workouts">${icon("refresh")} Refresh</button>`) + `
+  return intro("Workouts","Explore the muscle map or browse your existing gym workout library.",`<button class="btn btn-ghost small-btn" data-action="refresh-workouts">${icon("refresh")} Refresh</button>`) + renderWorkoutViewToggle() + (muscleMode()==="explorer" ? renderMuscleExplorer() : `
     <div class="workout-toolbar"><div class="searchbox">${icon("search")}<input id="workout-search" aria-label="Search workout library" placeholder="Search by name, duration or difficulty" value="${esc(workoutSearch)}"></div><div class="tabs">${filters.map(f=>`<button class="tab ${workoutFilter===f?"active":""}" data-action="filter" data-value="${f}">${statusText(f)}</button>`).join("")}</div></div>
-    <div id="workout-results">${showResource(workouts,"workouts","refresh-workouts",workoutCards)}</div>`;
+    <div id="workout-results">${showResource(workouts,"workouts","refresh-workouts",workoutCards)}</div>`);
 }
+
 function progressPage() {
   const latest=latestProgress();
   return intro("Your progress","Record measurements and review your personal history.",`<button class="btn btn-primary" data-action="open-progress">${icon("progress")} Log measurements</button>`) + `
@@ -387,6 +389,7 @@ document.addEventListener("click", e=>{
     case "open-progress":document.querySelector<HTMLDialogElement>("#progress-dialog")?.showModal();break;
     case "close-progress":document.querySelector<HTMLDialogElement>("#progress-dialog")?.close();break;
     case "refresh-workouts":void loadWorkouts(true);break;
+    case "workout-view":setMuscleMode(button.dataset.value==="library"?"library":"explorer");refreshContent();break;
     case "refresh-progress":void loadProgress(true);break;
     case "refresh-diet":void loadDiet(true);break;
     case "refresh-membership":void loadMembership(true);break;
@@ -413,7 +416,7 @@ document.addEventListener("submit",e=>{
     void saveMeasurements(form);
     return;
   }
-  if(form.id==="global-search"){e.preventDefault();workoutSearch=String(new FormData(form).get("search")||"");workoutFilter="all";if(activeRoute==="workouts")refreshContent();else location.hash="workouts";}
+  if(form.id==="global-search"){e.preventDefault();workoutSearch=String(new FormData(form).get("search")||"");workoutFilter="all";setMuscleMode("library");if(activeRoute==="workouts")refreshContent();else location.hash="workouts";}
 });
 async function saveMeasurements(form:HTMLFormElement) {
   const button=form.querySelector<HTMLButtonElement>("#save-measurement")!;

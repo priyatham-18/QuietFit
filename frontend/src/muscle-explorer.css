@@ -1,0 +1,52 @@
+/* Interactive muscle explorer — QuietFit workout hub */
+.workout-mode{display:inline-flex;gap:4px;padding:5px;background:#171c16;border:1px solid var(--line);border-radius:12px;margin-bottom:20px}
+.workout-mode button,.body-view-toggle button{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;background:transparent;color:#aeb9a8;padding:11px 15px;font-weight:700;font-size:14px;transition:background .18s,color .18s}
+.workout-mode button.selected,.body-view-toggle button.selected{background:#293923;color:var(--green);box-shadow:0 0 0 1px #4b653a inset}
+.muscle-layout{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.body-card{padding:20px;overflow:hidden}
+.body-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:16px}
+.body-card-head h2{font-size:22px;letter-spacing:-.04em}
+.body-card-head p{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.5}
+.body-stage{height:clamp(340px,38vw,505px);position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#d8dce4,#faf9f9 56%,#dddbe5);border:1px solid #d2d4d4}
+.body-photo{position:absolute;height:100%;aspect-ratio:676 / 451;left:50%;top:0;transform:translateX(-50%)}
+.body-photo img{height:100%;width:100%;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
+.muscle-zone{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);transform:rotate(var(--r));padding:0;display:grid;place-items:center;border-radius:42%;border:1.5px solid transparent;background:transparent;transition:background .17s ease,box-shadow .17s ease,border-color .17s ease;touch-action:manipulation}
+.muscle-zone span{width:9px;height:9px;border:1.5px solid white;border-radius:50%;background:#34562d;box-shadow:0 0 0 2px #34562d40;pointer-events:none;opacity:.75}
+.muscle-zone.selected,.muscle-zone:hover,.muscle-zone:focus-visible{background:#c8f66d7d;border-color:#587f24;box-shadow:0 0 14px #c8f664aa,inset 0 0 5px #e8ffa5;outline:0}
+.muscle-zone.selected span,.muscle-zone:hover span,.muscle-zone:focus-visible span{background:#c8f66d;border-color:#264217;opacity:1;box-shadow:0 0 0 3px #304e255e}
+.stage-label{position:absolute;left:12px;bottom:12px;border-radius:9px;color:#13210f;background:#eef4e8e8;backdrop-filter:blur(8px);border:1px solid #999e92;box-shadow:0 2px 12px #31412726;padding:8px 11px;display:flex;align-items:center;gap:7px;font-size:14px;font-weight:750;pointer-events:none}
+.stage-indicator{width:9px;height:9px;border-radius:50%;background:#77ad27;box-shadow:0 0 0 3px #77ad272c}
+.stage-corner{position:absolute;right:12px;bottom:12px;color:#4c524a;font-size:12px;letter-spacing:.16em;font-weight:800;pointer-events:none}
+.body-view-toggle{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-top:11px;border:1px solid var(--line);background:#151a14;border-radius:11px}
+.body-view-toggle button{padding:10px}
+.muscle-key{margin-top:18px}.muscle-key>span{display:block;color:var(--muted);font-size:14px;font-weight:650;margin-bottom:10px}
+.muscle-chips{display:flex;gap:7px;flex-wrap:wrap}
+.muscle-chip{padding:9px 11px;min-height:38px;border-radius:8px;border:1px solid #343e30;background:#20271e;color:#c0c9ba;font-size:14px;font-weight:650;transition:.16s}
+.muscle-chip:hover{border-color:#70994e;color:var(--green)}.muscle-chip.selected{background:#c8f66d;color:var(--ink);border-color:#c8f66d}
+.result-card{padding:0;overflow:hidden;position:sticky;top:20px}
+.result-header{padding:23px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 100% 0%,#2c4121,transparent 76%),#1c231a}
+.result-meta{display:flex;align-items:center;justify-content:space-between;gap:10px}.muscle-detail{font-size:14px;font-weight:650;color:var(--green)}
+.result-header h2{font-size:clamp(27px,3vw,39px);letter-spacing:-.045em;line-height:1.1;margin:11px 0 9px}.result-header>p{font-size:15px;color:#b4c0ad;line-height:1.5}
+.result-progress{margin-top:18px;display:grid;gap:7px}.result-progress>span{font-size:13px;color:#c9d1c3}.result-progress .progress-track{height:6px;margin:0}
+.muscle-results{padding:0 20px}
+.muscle-exercise{display:grid;grid-template-columns:44px minmax(0,1fr) 37px;align-items:start;gap:12px;padding:17px 0;border-bottom:1px solid var(--line)}
+.muscle-exercise:last-child{border-bottom:0}.exercise-icon{display:grid;place-items:center;width:44px;height:44px;background:#293723;border:1px solid #394d30;border-radius:10px;color:var(--green)}
+.exercise-icon>.icon{width:23px;height:23px}.exercise-kicker{font-size:12px;color:#a7b4a1;line-height:1.4}.exercise-info h3{font-size:17px;line-height:1.25;margin:4px 0 7px;letter-spacing:-.025em}
+.exercise-stats{display:flex;gap:13px;flex-wrap:wrap;color:#a9b5a3;font-size:13px}.exercise-stats b{color:var(--white)}.exercise-info p{font-size:13px;line-height:1.45;color:var(--muted);margin-top:6px}
+.exercise-done{width:37px;height:37px;border:1px solid #46563b;background:#242d20;color:var(--green);display:grid;place-items:center;border-radius:9px;transition:.15s}.exercise-done:hover,.exercise-done.selected{background:var(--green);color:var(--ink);border-color:var(--green)}.completed .exercise-info h3{color:#c8f66d}
+.result-foot{display:flex;align-items:flex-start;gap:8px;padding:15px 20px;background:#171c16;border-top:1px solid var(--line);font-size:13px;line-height:1.45;color:#a8b0a1}.result-foot .icon{color:var(--green);width:16px;height:16px}
+@media(max-width:1100px){.muscle-layout{grid-template-columns:minmax(275px,1fr) minmax(0,1fr)}.body-card{padding:16px}.body-stage{height:390px}.result-header{padding:19px}.muscle-results{padding:0 15px}.muscle-exercise{grid-template-columns:36px minmax(0,1fr) 34px;gap:9px}.exercise-icon,.exercise-done{width:34px;height:34px}.exercise-icon>.icon{width:20px;height:20px}}
+@media(max-width:910px){.muscle-layout{grid-template-columns:1fr}.result-card{position:relative;top:auto}.body-stage{height:460px}.body-photo{max-width:none}.muscle-chips{justify-content:center}.muscle-key>span{text-align:center}}
+@media(max-width:520px){.workout-mode{display:grid;grid-template-columns:1fr 1fr;width:100%}.workout-mode button{padding:10px 7px;font-size:13px}.body-stage{height:380px}.body-card-head h2{font-size:20px}.body-card-head p{font-size:13px}.body-card{padding:13px}.muscle-chip{font-size:13px;padding:8px 10px}.result-header h2{font-size:30px}.exercise-info h3{font-size:16px}.muscle-exercise{grid-template-columns:34px minmax(0,1fr) 34px}}
+@media(max-width:360px){.body-stage{height:345px}.body-card-head .tag{font-size:11px;padding:4px 6px}}
+
+/* High-DPI true 3D model, with a continuous orbit instead of flat photos. */
+.model-stage{height:clamp(440px,42vw,570px);background:#1a241f;border:1px solid #3d4c3f;isolation:isolate}
+.model-stage quietfit-body{display:block;height:100%;width:100%}
+.model-stage .stage-label{background:#17251cdd;color:#daf7a7;border-color:#627b45;bottom:15px;left:12px;z-index:2}
+.model-stage .stage-indicator{background:#c8f66d;box-shadow:0 0 0 3px #c8f66d29}
+@media(max-width:1100px){.model-stage{height:485px}}
+@media(max-width:520px){.model-stage{height:435px}.model-stage .stage-label{bottom:47px}}
+
+/* Reference-character studio turntable */
+.model-stage{background:#dce0e9;border-color:#858e86}.model-stage .stage-label{background:#edf5e9e8;color:#2d4329;border-color:#909e85;bottom:13px}.model-stage .stage-indicator{background:#77a928;box-shadow:0 0 0 3px #77a92829}@media(max-width:520px){.model-stage .stage-label{bottom:50px}}
