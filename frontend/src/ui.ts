@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  chevron:'<path d="m9 18 6-6-6-6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   droplet:'<path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z"/>',
   flame:'<path d="M12 22a7 7 0 0 0 7-7c0-3-2-6-4-8 .1 3-1 4-2 4C14 6 10 3 9 2c.4 5-4 8-4 13a7 7 0 0 0 7 7z"/><path d="M12 22c-2-1-3-3-2-5 1 1 2 1 3-2 2 2 2 5-1 7"/>',

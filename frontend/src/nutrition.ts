@@ -28,7 +28,7 @@ const empty=(title:string,description:string,i="nutrition")=>`<div class="nut-em
 function btn(action:string,text:string,cls="btn btn-secondary",extra=""){return `<button class="${cls}" type="button" data-nut-action="${action}" ${extra}>${text}</button>`;}
 export function renderNutrition(){
  return `<section class="nutrition-hub" id="nutrition-hub">
-  <header class="nut-header"><div><h1>Nutrition</h1><p>Log your meals, find protein-rich foods and keep track of what you eat and drink.</p></div>${btn("open-food",icon("plus")+" Log food","btn btn-primary")}</header>
+  <header class="nut-header"><div><h1>Nutrition</h1><p>Log your meals, find protein-rich foods and keep track of what you eat and drink.</p></div><div class="nut-header-actions">${btn("open-scan",icon("camera")+" Scan food","btn btn-secondary")}${btn("open-food",icon("plus")+" Log food","btn btn-primary")}</div></header>
   <div class="nut-date-row"><div><h2>Daily scorecard</h2><p id="nut-date-label">${esc(dateLabel(day))}</p></div><div class="nut-date-controls">${btn("prev","‹","btn nut-date-arrow",'aria-label="Previous day"')}<input id="nut-date" type="date" value="${day}" max="${dateKey()}" aria-label="Choose diary date">${btn("next","›","btn nut-date-arrow",'aria-label="Next day"')} ${btn("today","Today","btn btn-ghost")}</div></div>
   <div id="nut-scorecard" class="nut-score-grid" aria-live="polite">${loading()}</div>
   <div id="nutrition-message" class="nut-message" role="status" aria-live="polite"></div>
@@ -271,6 +271,7 @@ document.addEventListener("click",async e=>{
  const food=b.dataset.foodId?foods.find(f=>f.id===b.dataset.foodId):undefined,entry=current?.entries.find(r=>r.id===Number(b.dataset.entryId));
  switch(b.dataset.nutAction){
   case "open-food":openFood();break;
+  case "open-scan":openFood();void openCamera();break;
   case "suggest":if(food)openFood(food);break;
   case "close-food":el<HTMLDialogElement>("nut-log-dialog")?.close();break;
   case "pick-food":if(food)pickFood(food);break;
