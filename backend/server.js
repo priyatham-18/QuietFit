@@ -19,6 +19,7 @@ const trainerRoutes = require("./routes/trainerRoutes");
 const progressRoutes = require("./routes/progressRoutes");
 
 const aiRoutes = require("./routes/aiRoutes");
+const aiLabRoutes = require("./routes/aiLabRoutes");
 
 const dietRoutes = require("./routes/dietRoutes");
 
@@ -80,6 +81,7 @@ app.use("/api/trainers", trainerRoutes);
 
 app.use("/api/progress", progressRoutes);
 
+app.use("/api/ai/lab", aiLabRoutes);
 app.use("/api/ai", aiRoutes);
 
 app.use("/api/diet", dietRoutes);

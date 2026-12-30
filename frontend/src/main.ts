@@ -1,4 +1,6 @@
 import "./style.css";
+import { renderAILab, initAILab } from "./aiLab";
+import { stopPose } from "./poseCoach";
 import { muscleMode, setMuscleMode, renderMuscleExplorer, renderWorkoutViewToggle } from "./muscleExplorer";
 import { showLogin } from "./login";
 import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
@@ -23,7 +25,7 @@ const membership = resource<Membership>();
 const profile = resource<User>();
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const pages = [
-  ["dashboard","Overview"], ["attendance","Gym visits"], ["workouts","Workouts"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
+  ["dashboard","Overview"], ["attendance","Gym visits"], ["workouts","Workouts"], ["ai","AI Studio"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
 ] as const;
 type Page = typeof pages[number][0];
 let activeRoute = "";
@@ -73,7 +75,7 @@ function refreshContent() {
   if (activeRoute === "home") {
     const peek = document.querySelector("#home-occupancy");
     if (peek) peek.innerHTML = homePeek();
-  } else if (isPage(activeRoute)) {
+  } else if (isPage(activeRoute) && activeRoute!=="ai") {
     const region = document.querySelector<HTMLElement>("#page-body");
     if (region) region.innerHTML = renderPage(activeRoute);
     const sidebarName = document.querySelector("#sidebar-name");
@@ -278,7 +280,7 @@ function dashboard() {
   return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"See your gym activity, training and progress at a glance.",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
     <div class="dash-banner"><div><div class="eyebrow">Plan your next session</div><h2>Train on your terms.</h2><p>${esc(occupancyLine)}</p><a href="#workouts" class="btn btn-primary">Explore workouts</a></div></div>
     <div class="metrics">${metric("scale","Body weight",latest?num(latest.weight,1)+" kg":"—","Latest recorded measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest recorded measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest recorded measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest recorded score")}</div>
-    <div class="dash-overview">${attendancePanel()}${occupancyPanel()}</div>
+    <div class="ai-dashboard-preview"><div class="row-main"><div class="tile-icon">${icon("activity")}</div><div><h3>Train with QuietFit AI</h3><p>Predict gym traffic, create a plan, and analyze exercise repetitions.</p></div></div><a class="btn btn-primary" href="#ai">Open AI Studio</a></div><div class="dash-overview">${attendancePanel()}${occupancyPanel()}</div>
     <div class="dash-overview"><article class="card"><div class="card-head"><div><h3>Weight history</h3><p>Based on your recorded check-ins</p></div><a href="#progress" class="text-action">View progress</a></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article><article class="card progress-quick"><div class="tile-icon">${icon("progress")}</div><h3>Record your progress</h3><p>Save today’s measurements and see them in your history.</p><button class="btn btn-primary" data-action="open-progress">Log measurements</button></article></div>
     <div class="dash-lower"><article class="card"><div class="card-head"><h3>Workout library</h3><a class="text-action" href="#workouts">View all</a></div>${showResource(workouts,"workouts","refresh-workouts",data=>data.length?data.slice(0,3).map(w=>`<div class="workout-row"><div class="row-main"><div class="tile-icon">${icon("workouts")}</div><div><b>${esc(w.name)}</b><small>${esc(w.difficulty || "Workout")} · ${num(w.duration_minutes)} min</small></div></div><button class="btn btn-ghost small-btn" data-action="open-workout" data-id="${esc(w.id)}">View</button></div>`).join(""):emptyBlock("No workouts yet","Available workouts will appear here."))}</article>
     <article class="card"><div class="card-head"><h3>Recent check-ins</h3><a href="#progress" class="text-action">View history</a></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d,3))}</article></div>`;
@@ -320,7 +322,7 @@ function profilePage() {
     <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
 }
 function renderPage(page:Page) {
-  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
+  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:nutritionPage,membership:membershipPage,profile:profilePage};
   return renderers[page]();
 }
 function startLoads(route:string) {
@@ -328,6 +330,7 @@ function startLoads(route:string) {
   if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); void loadAttendance(); }
   if (route==="attendance") { void loadAvailability(); void loadAttendance(); }
   if (route==="workouts") void loadWorkouts();
+  if (route==="ai") initAILab();
   if (route==="progress") void loadProgress();
   if (route==="nutrition") void loadDiet();
   if (route==="membership") void loadMembership();
@@ -338,6 +341,7 @@ function render() {
   if (isPage(route) && !loggedIn()) { route="signin"; history.replaceState(null,"","#signin"); }
   if ((route==="signin"||route==="register") && loggedIn()) { route="dashboard"; history.replaceState(null,"","#dashboard"); }
   if (!isPage(route)&&!["home","signin","register"].includes(route)) route="home";
+  if(activeRoute==="ai")stopPose();
   activeRoute=route;
   document.title = route==="home"?"QuietFit — Train smarter.": `${pages.find(([key])=>key===route)?.[1] || (route==="register"?"Create account":"Sign in")} | QuietFit`;
   clearInterval(timer);
