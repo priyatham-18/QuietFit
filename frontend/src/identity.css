@@ -1,0 +1,123 @@
+/* Shared identity */
+:root{--green:#ceff69;--green2:#b7ec52;--bg:#101210;--panel:#1a1d1b;--radius:16px}
+.brand .mark{background:none;box-shadow:none;transform:none;width:1.48em;height:1.48em}
+.mark:after{display:none}
+.mark svg{width:100%;height:100%}
+.brand{gap:8px;letter-spacing:-.055em}
+.brand em{color:inherit}
+.btn-primary{border-radius:100px;font-weight:700}
+.appshell .side-link.active{background:var(--green);color:#161d10;border-color:transparent;box-shadow:none}
+.appshell .side-link.active .icon{background:none;color:inherit}
+.overview-lead .dash-banner{margin-bottom:0}
+.starter{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:18px;background:linear-gradient(110deg,#242d21,#181c18);overflow:hidden;position:relative;isolation:isolate}
+.starter:after{content:"";position:absolute;right:-110px;bottom:-160px;width:340px;height:340px;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 10px,#ceff6922 11px 12px);z-index:-1}
+.starter h2{font-size:clamp(26px,2.3vw,44px);letter-spacing:-.046em;line-height:1.1}
+.starter p{max-width:72%;line-height:1.55;font-size:15px;color:#c5cebe}
+.active-nav-dot{background:currentColor}
+.dash-banner h2 i,.pitch i,.auth-visual h2 span{color:var(--green);font-family:Georgia,serif;font-weight:400;font-style:italic;letter-spacing:-.06em}
+.dash-banner{background-image:linear-gradient(90deg,#090d09eb,transparent 95%),url(./assets/quietfit-hero.webp)}
+.dash-banner h2{line-height:.96}
+.auth-shell .auth-visual{background-position:82% center;border:none}
+.auth-box h1{letter-spacing:-.055em}
+.auth-box .field input{min-height:50px}
+.auth-box .btn-primary{min-height:51px}
+.auth-box .auth-switch a,.backtop{font-weight:600}
+.landing{background:#10120e;color:#fafbf4;font-family:"Segoe UI",Arial,sans-serif}
+.bound{width:min(88%,1360px);margin-inline:auto}
+.stage{background:linear-gradient(0deg,#0c0f0bf5,transparent 33%),linear-gradient(90deg,#080a08ad,transparent 75%),url(./assets/quietfit-hero.webp) center 51%/cover;display:flex;flex-direction:column;min-height:clamp(680px,90svh,990px)}
+.landing nav,.landing footer,.entry,.jump,.pitch-actions,.landing .pill,.pitch-actions a,.floor-update,.floor-meter>div,.tool-list h3,.tool-list a>div{display:flex;align-items:center}
+.landing nav,.landing footer,.floor-meter>div,.tool-list h3,.tool-list a>div{justify-content:space-between}
+.landing nav{height:86px;border-bottom:1px solid #ffffff30}
+.landing .brand{font-size:27px}
+.jump,.entry,.pitch-actions{font-size:14px;font-weight:600;gap:32px}
+.jump{color:#eeefe7}
+.landing a{transition:color .2s,background-color .2s}
+.landing a:hover{color:var(--green)}
+.landing .pill{background:var(--green);color:#10150a;border-radius:50px;gap:21px;padding:0 25px;min-height:54px;font-size:15px;justify-content:center}
+.entry .pill{font-size:14px;min-height:44px;padding:0 20px;gap:12px}
+.landing .pill:hover{background:#e3ffa9;color:#10150a}
+.landing .icon{height:18px;width:18px}
+.pitch{padding-block:clamp(60px,8vh,118px);flex:1;display:flex;flex-direction:column;justify-content:center}
+.kicker,.live-label,.tool-list a>div{font:700 11px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.16em}
+.kicker,.live-label{display:flex;align-items:center;gap:12px;color:var(--green)}
+.kicker:before{content:"";width:30px;height:2px;background:currentColor}
+.pitch h1{font-size:clamp(80px,8.35vw,142px);letter-spacing:-.074em;line-height:.92;font-weight:650;margin:24px 0 26px}
+.pitch i{font-size:1.055em}
+.pitch p{font-size:clamp(17px,1.32vw,21px);line-height:1.55;color:#d1d4cc;max-width:24em;letter-spacing:-.01em;text-wrap:pretty}
+.pitch-actions{margin-top:31px}
+.pitch-actions a{gap:10px}
+.floor{display:grid;grid-template-columns:1fr 1.55fr .8fr auto;align-items:center;gap:5%;border-top:1px solid #ffffff42;padding:30px 0 37px;font-size:14px;color:#c1c7bd;font-variant-numeric:tabular-nums}
+.floor-label,.floor-detail,.floor-meter{display:grid;gap:7px}
+.live-label{gap:9px;font-size:10px}
+.live-label:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #ceff691a;margin-left:3px}
+.waiting{color:#c3c7b8}
+.floor strong,.floor b{font-size:21px;font-weight:600;letter-spacing:-.035em;color:white;line-height:1.2}
+.floor-meter>div{gap:10px}
+.floor-meter b{font-size:19px}
+.floor-meter .ticks{display:block;height:16px;background:#ffffff42;mask:repeating-linear-gradient(90deg,black 0 5px,transparent 5px 9px)}
+.ticks span{display:block;height:100%;background:var(--green)}
+.floor-update{gap:17px;font-size:13px}
+.floor-update button{background:#ffffff09;color:white;display:grid;place-items:center;border:1px solid #ffffff50;border-radius:50%;width:44px;height:44px;padding:0}
+.floor-update button:hover{border-color:var(--green);color:var(--green)}
+.tools-section{background:#f2f3eb;color:#181b16;padding:clamp(56px,7vw,110px) 0}
+.tools-section .kicker{color:#516437}
+.tools-section h2{font-size:clamp(42px,4.6vw,78px);line-height:1.04;letter-spacing:-.065em;margin:15px 0 44px;font-weight:600}
+.tool-list{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tool-list a{padding:clamp(22px,2.35vw,38px);border:1px solid #d6d9ce;border-radius:20px;background:#fcfdf8}
+.tool-list a:is(:hover,:focus-visible){background:var(--green);color:#12150e;outline-color:#36452a}
+.tool-list a>div{color:#626858}
+.tool-list a>div .icon{width:32px;height:32px;color:#262e1e}
+.tool-list h3{font-size:clamp(21px,1.95vw,32px);letter-spacing:-.045em;margin:48px 0 10px;gap:12px}
+.tool-list p{font-size:16px;line-height:1.55;color:#4e5449}
+.landing footer{padding:40px 0;font-size:14px}
+@media(max-width:1000px){
+ .floor{gap:3%;grid-template-columns:1fr 1.4fr .85fr auto}
+ .floor-update>span{display:none}
+ .jump{gap:16px}
+ .stage{background-position:65% center}
+ .tool-list{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:800px){
+ .jump{display:none}
+ .stage{background-image:linear-gradient(0deg,#0c100bf7 5%,transparent 55%),linear-gradient(90deg,#080a08e0,#080a0840),url(./assets/quietfit-hero.webp);background-position:97% center;min-height:0}
+ .floor{grid-template-columns:1fr auto 44px;gap:23px 18px}
+ .floor-meter{grid-column:1/-1;grid-row:2}
+ .pitch h1{font-size:clamp(56px,13vw,88px)}
+ .pitch p{max-width:min(80%,360px)}
+}
+@media(max-width:550px){
+ .bound{width:90%}
+ .landing nav{height:74px}
+ .landing .brand{font-size:21px;gap:5px}
+ .entry{gap:14px;font-size:13px}
+ .entry .pill{font-size:12px;min-height:38px;padding:0 14px}
+ .entry .pill .icon{display:none}
+ .pitch{padding:84px 0 68px}
+ .pitch h1{font-size:14.5vw}
+ .pitch p{font-size:16px;max-width:85%}
+ .kicker{font-size:10px}
+ .pitch-actions{gap:18px;font-size:13px;flex-wrap:wrap}
+ .pitch-actions .pill{min-height:48px;font-size:13px;padding:0 17px;gap:10px}
+ .pitch-actions a{gap:5px}
+ .floor{font-size:13px;gap:20px 10px}
+ .floor b,.floor strong{font-size:17px}
+ .tool-list{grid-template-columns:1fr}
+ .tool-list h3{margin-top:28px;font-size:24px}
+ .tools-section h2{margin-bottom:28px}
+}
+@media(max-width:365px){
+ .entry{gap:9px}
+ .entry .pill{padding-inline:10px}
+ .landing .brand{font-size:18px}
+ .pitch-actions{gap:14px;font-size:12px}
+ .pitch-actions .pill{padding-inline:13px}
+ .pitch-actions .icon{display:none}
+ .floor strong{font-size:15px}
+}
+
+.workout-toolbar .tabs{flex-wrap:wrap}.workout-toolbar{flex-wrap:wrap}.workout-toolbar .searchbox{min-width:0}.forms-grid strong{overflow-wrap:anywhere}
+
+.model-stage quietfit-map{display:block;width:100%;height:100%}
+.body-card-head [data-view-switch]{flex:none}
+.body-card-head{flex-wrap:wrap}
+.model-stage:has(quietfit-map) .stage-label{bottom:10px;pointer-events:none}

@@ -60,6 +60,7 @@ test('local database supports registration, authentication and occupancy', async
     assert.equal((await call('/attendance',{token:second.body.token})).body.visits.length,0);
   } finally {
     await new Promise(resolve => server.close(resolve));
+    require('../config/db').closeLocal();
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

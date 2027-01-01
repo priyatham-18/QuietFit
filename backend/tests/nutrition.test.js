@@ -57,5 +57,9 @@ test('members can keep their own persistent meal and hydration diary',async()=>{
     assert.equal((await call('/nutrition/preferences',{method:'DELETE',token})).status,200);
     assert.equal((await call(day,{token})).body.preferences,null);
     assert.equal((await call('/nutrition/entries',{method:'POST',token,body:{date,kind:'water',water_ml:-100}})).status,400);
-  }finally{await new Promise(resolve=>server.close(resolve));await fs.rm(dir,{recursive:true,force:true});}
+  }finally{
+    await new Promise(resolve=>server.close(resolve));
+    require('../config/db').closeLocal();
+    await fs.rm(dir,{recursive:true,force:true});
+  }
 });

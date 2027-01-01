@@ -1,4 +1,8 @@
 const paths: Record<string, string> = {
+  arrow:'<path d="M3 12h18m-7-7 7 7-7 7"/>',
+  down:'<path d="M12 3v18m-7-7 7 7 7-7"/>',
+  diagonal:'<path d="M5 19 19 5M6 5h13v13"/>',
+  training:'<rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 2v4m6-4v4m-7 6 3 3 5-5"/>',
   chevron:'<path d="m9 18 6-6-6-6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   droplet:'<path d="M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z"/>',
@@ -34,7 +38,7 @@ const paths: Record<string, string> = {
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
 };
 export const icon = (name: string) => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24">${paths[name] || paths.activity}</svg></span>`;
-export const brand = () => '<a class="brand" href="#home" aria-label="QuietFit home"><span class="mark">Q</span><span>Quiet<em>Fit</em></span></a>';
+export const brand = () => '<a class="brand" href="#home" aria-label="QuietFit home"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="#ceff69"><path fill-rule="evenodd" d="M19 2a17 17 0 1 0 0 34 17 17 0 1 0 0-34m0 8a9 9 0 1 1 0 18 9 9 0 1 1 0-18"/><path d="M18 20h10l12 17H30z"/></svg></span><span>Quiet<em>Fit</em></span></a>';
 export const esc = (value: unknown) => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 export const fmtDate = (value?: string | null) => {
   if (!value) return "—";

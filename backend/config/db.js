@@ -7,6 +7,7 @@ const hasMySQL = Boolean(process.env.MYSQL_URL ||
   (process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME));
 const mode = (process.env.DB_MODE || (hasMySQL ? 'mysql' : onVercel ? 'unconfigured' : 'sqlite')).toLowerCase();
 let queryRaw;
+let localDatabase;
 let readyPromise;
 let lastFailure = null;
 
@@ -27,22 +28,22 @@ function failureReason(error) {
 
 
 async function sqliteQuery() {
-  // Load the native SQLite dependency only when it is actually needed.
-  const sqlite3 = require('sqlite3');
-  const dbPath = process.env.SQLITE_PATH || path.resolve(__dirname, '..', 'quietfit.db');
-  const connection = await new Promise((resolve, reject) => {
-    const db = new sqlite3.Database(dbPath, err => err ? reject(err) : resolve(db));
-  });
-  return (sql, params = []) => new Promise((resolve, reject) => {
-    if (/^\s*SELECT\b/i.test(sql)) {
-      connection.all(sql, params, (err, rows) => err ? reject(err) : resolve([rows, []]));
-    } else {
-      connection.run(sql, params, function (err) {
-        if (err) return reject(err);
-        resolve([{ affectedRows: this.changes, changedRows: this.changes, insertId: this.lastID }, []]);
-      });
+  const { DatabaseSync } = require('node:sqlite');
+  const database = new DatabaseSync(process.env.SQLITE_PATH || path.resolve(__dirname, '..', 'quietfit.db'));
+  localDatabase = database;
+  database.exec('PRAGMA busy_timeout = 5000');
+  return async (sql, params = []) => {
+    try {
+      const statement = database.prepare(sql);
+      if (/^\s*SELECT\b/i.test(sql)) return [statement.all(...params), []];
+      const {changes, lastInsertRowid} = statement.run(...params);
+      return [{affectedRows:changes, changedRows:changes, insertId:lastInsertRowid}, []];
+    } catch(error) {
+      // Match the existing route checks for missing tables and duplicate rows.
+      if(error.code==="ERR_SQLITE_ERROR") error.code=error.errcode===19 || error.errcode%256===19 ? "SQLITE_CONSTRAINT" : "SQLITE_ERROR";
+      throw error;
     }
-  });
+  };
 }
 
 function mysqlQuery() {
@@ -129,6 +130,11 @@ function ready() {
 
 module.exports = {
   mode,
+  closeLocal() {
+    if (!localDatabase) return;
+    localDatabase.close();
+    localDatabase = queryRaw = readyPromise = undefined;
+  },
   ready,
   failureReason: () => lastFailure,
   async health() {

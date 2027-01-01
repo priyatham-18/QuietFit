@@ -24,14 +24,22 @@ function renderResults(){
 export function muscleMode(){return mode;}
 export function setMuscleMode(value:"explorer"|"library"){mode=value;}
 export function renderWorkoutViewToggle(){return `<div class="workout-mode" role="group" aria-label="Workout view"><button data-action="workout-view" data-value="explorer" aria-pressed="${mode==="explorer"}" class="${mode==="explorer"?"selected":""}">${icon("target")} Muscle explorer</button><button data-action="workout-view" data-value="library" aria-pressed="${mode==="library"}" class="${mode==="library"?"selected":""}">${icon("workouts")} Workout library</button></div>`;}
+let rotate=false;
+function bodyView(){
+  const tag=rotate?"quietfit-body":"quietfit-map";
+  return `<div class="body-card-head"><div><h2>Interactive muscle explorer</h2>
+    <p>${rotate?"Drag to rotate and tap a muscle.":"Select a muscle on either view."}</p></div>
+    <button type="button" class="btn btn-secondary small-btn" data-view-switch>${rotate?"Muscle map":"360° view"}</button></div>
+    <div class="body-stage model-stage"><${tag} selected="${selected}"></${tag}><div class="stage-label"><span class="stage-indicator"></span>${esc(groups[selected].label)}</div></div>`;
+}
 export function renderMuscleExplorer(){
-  return `<div class="muscle-layout" id="muscle-explorer"><section class="card body-card"><div class="body-card-head"><div><h2>Interactive muscle explorer</h2><p>Drag to turn the character and tap a muscle to find its exercises.</p></div><span class="tag">360° view</span></div><div class="body-stage model-stage"><quietfit-body selected="${selected}"></quietfit-body><div class="stage-label"><span class="stage-indicator"></span>${esc(groups[selected].label)}</div></div><div class="muscle-key"><span>Choose a muscle</span><div class="muscle-chips">${renderChips()}</div></div></section>${renderResults()}</div>`;
+  return `<div class="muscle-layout" id="muscle-explorer"><section class="card body-card"><div class="view-container">${bodyView()}</div><div class="muscle-key"><span>Choose a muscle</span><div class="muscle-chips">${renderChips()}</div></div></section>${renderResults()}</div>`;
 }
 function updateSelection(key:MuscleKey,orbit:boolean){
   selected=key;
   const explorer=document.querySelector("#muscle-explorer");
   if(!explorer)return;
-  explorer.querySelector("quietfit-body")?.setAttribute("selected",key);
+  explorer.querySelector("quietfit-body,quietfit-map")?.setAttribute("selected",key);
   if(orbit)(window as Window & {QuietFitModel?:{focusMuscle:(muscle:string)=>void}}).QuietFitModel?.focusMuscle(key);
   const label=explorer.querySelector(".stage-label");if(label)label.innerHTML='<span class="stage-indicator"></span>'+esc(groups[key].label);
   for(const btn of explorer.querySelectorAll<HTMLButtonElement>("[data-muscle-key]")){const active=btn.dataset.muscleKey===key;btn.classList.toggle("selected",active);btn.setAttribute("aria-pressed",String(active));}
@@ -40,6 +48,16 @@ function updateSelection(key:MuscleKey,orbit:boolean){
 document.addEventListener("muscle-select",event=>{const detail=(event as CustomEvent<{muscle?:string}>).detail;if(isMuscle(detail?.muscle)&&document.querySelector("#muscle-explorer"))updateSelection(detail.muscle,false);});
 document.addEventListener("click",event=>{
   const target=event.target as HTMLElement;
+  if(target.closest("[data-view-switch]")){
+    const slot=document.querySelector("#muscle-explorer .view-container");
+    if(slot){
+      rotate=!rotate;
+      slot.innerHTML=bodyView();
+      updateSelection(selected,true);
+      slot.querySelector<HTMLButtonElement>("button")?.focus({preventScroll:true});
+    }
+    return;
+  }
   const chip=target.closest<HTMLButtonElement>("[data-muscle-key]");
   if(chip&&isMuscle(chip.dataset.muscleKey)){updateSelection(chip.dataset.muscleKey,true);return;}
   const done=target.closest<HTMLButtonElement>("[data-muscle-done]");

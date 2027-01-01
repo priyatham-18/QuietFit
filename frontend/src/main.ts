@@ -7,6 +7,17 @@ import { showLogin } from "./login";
 import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
 import { brand, icon, esc, fmtDate, numberValue as num } from "./ui";
 import "./premium.css";
+import { trainingPage, initTraining, prefillWorkout } from "./training";
+
+import "./identity.css";
+import {muscleData} from "./muscleCatalog";
+
+// The public catalog is available even when the gym has no custom workouts.
+const standardExercises = muscleData.catalog.map(item=>({
+  id: -item.id, name:item.name, description:item.cue, category:item.group.toLowerCase(),
+  equipment:item.equipment, target_muscles:muscleData.groups[item.muscle].label,
+  set_count:item.sets, rep_range:item.reps
+}));
 
 type Availability = { maxCapacity: number; currentOccupancy: number; availableSpots: number; occupancyPercentage: number; status: string };
 type Workout = { id: number; name: string; description?: string; difficulty?: string; duration_minutes?: number; calories_burned?: number; category?: string; set_count?: number; rep_range?: string; equipment?: string; target_muscles?: string };
@@ -25,15 +36,14 @@ const membership = resource<Membership>();
 const profile = resource<User>();
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const pages = [
-  ["dashboard","Overview"], ["attendance","Gym visits"], ["workouts","Workouts"], ["ai","AI Studio"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
+  ["dashboard","Overview"], ["training","Training log"], ["attendance","Gym visits"], ["workouts","Workouts"], ["ai","AI Studio"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
 ] as const;
 type Page = typeof pages[number][0];
 let activeRoute = "";
 let workoutFilter = "all";
 let workoutSearch = "";
 let activeWorkout: Workout | null = null;
-let startedAt: number | null = null;
-let timer: ReturnType<typeof setInterval> | undefined;
+let stopTraining: (()=>void) | undefined;
 let updatedAt: Date | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -74,8 +84,12 @@ function showResource<T>(r: Resource<T>, label: string, retry: string, draw: (da
 function refreshContent() {
   if (activeRoute === "home") {
     const peek = document.querySelector("#home-occupancy");
-    if (peek) peek.innerHTML = homePeek();
-  } else if (isPage(activeRoute) && activeRoute!=="ai" && activeRoute!=="nutrition") {
+    if (peek) {
+      const restoreFocus = peek.contains(document.activeElement);
+      peek.innerHTML = homePeek();
+      if (restoreFocus) peek.querySelector("button")?.focus({preventScroll:true});
+    }
+  } else if (isPage(activeRoute) && activeRoute!=="training" && activeRoute!=="ai" && activeRoute!=="nutrition") {
     const region = document.querySelector<HTMLElement>("#page-body");
     if (region && !(activeRoute==="workouts" && muscleMode()==="explorer" && region.querySelector("#muscle-explorer"))) region.innerHTML = renderPage(activeRoute);
     const sidebarName = document.querySelector("#sidebar-name");
@@ -118,7 +132,9 @@ function loadAvailability(force=false) {
 function loadWorkouts(force=false) {
   return load(workouts, async () => {
     const response = await api<{workouts: Workout[]}|Workout[]>("/workouts");
-    return Array.isArray(response) ? response : response.workouts || [];
+    const custom=Array.isArray(response) ? response : response.workouts || [];
+    const names=new Set(custom.map(w=>w.name.trim().toLowerCase()));
+    return [...custom,...standardExercises.filter(w=>!names.has(w.name.toLowerCase()))];
   }, false, force);
 }
 function loadProgress(force=false) {
@@ -147,36 +163,71 @@ function ring(value?: number) {
   return `<div class="ring" style="--pct:${fill}%"><div class="ringinner"><strong>${display}</strong><small>occupied</small></div></div>`;
 }
 function homePeek() {
-  if ((availability.status === "loading" && !availability.data) || availability.status === "idle") {
-    return `<div class="peek-top"><span>Gym occupancy</span><span class="tag">Connecting</span></div><div class="peek-row">${ring()}<div><strong>Checking gym</strong><p>Retrieving current availability…</p></div></div>`;
-  }
-  if (!availability.data) {
-    return `<div class="peek-top"><span>Gym occupancy</span><span class="tag unavailable">Unavailable</span></div><div class="peek-row">${ring()}<div><strong>Check again</strong><p>Gym status is temporarily unavailable.</p></div></div><button class="btn btn-secondary" data-action="refresh-availability">Refresh status</button>`;
-  }
-  const data = availability.data;
-  return `<div class="peek-top"><span>Gym occupancy</span><span class="tag"><span class="dot"></span> Live</span></div><div class="peek-row">${ring(data.occupancyPercentage)}<div><strong>${esc(statusText(data.status))}</strong><p>${num(data.currentOccupancy)} / ${num(data.maxCapacity)} spaces used<br>${num(data.availableSpots)} spaces available</p></div></div><button class="peek-bottom text-action" data-action="refresh-availability">${icon("refresh")} Refresh live status</button>`;
+  const {data,status} = availability;
+  const pending = status==="loading" || status==="idle";
+  const pct = Math.min(100,Math.max(0,Number(data?.occupancyPercentage ?? 0)));
+  const checked = updatedAt?.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"});
+  return `<div class="floor-label">
+      <span class="live-label ${!data?"waiting":""}">${pending?"Updating":data?"Live":"Offline"}</span>
+      <strong>Gym occupancy</strong>
+    </div>
+    <div class="floor-meter">
+      <div><b>${data?Math.round(pct)+"%":pending?"Checking capacity…":"Capacity unavailable"}</b>
+      ${data?`<span>${num(data.currentOccupancy)} of ${num(data.maxCapacity)} inside</span>`:""}</div>
+      <div class="ticks" aria-hidden="true"><span style="width:${pct}%"></span></div>
+    </div>
+    <div class="floor-detail"><b>${data?esc(statusText(data.status)):pending?"Connecting…":"Try again shortly"}</b>
+      <span>${data?num(data.availableSpots)+" spaces free":" "}</span></div>
+    <div class="floor-update"><span>${data && checked?"Updated "+checked:"Checks every 30s"}</span>
+      <button type="button" data-action="refresh-availability" aria-label="Refresh gym occupancy" aria-disabled="${pending}">${icon("refresh")}</button></div>`;
 }
+
+const highlights = [
+  ["training","Training log","Plan a session, record each set and time your rest between lifts."],
+  ["workouts","Exercise library","Explore the muscle map and find exercises for your next session."],
+  ["ai","AI Studio","Use your camera to check your form while you train."],
+  ["nutrition","Nutrition","Track meals, protein, fibre and water throughout the day."],
+  ["progress","Progress","Compare measurements and see how your body changes over time."],
+  ["attendance","Gym visits","Check in at the gym and review your recent visits."]
+] as const;
+
 function home() {
-  const account = loggedIn();
-  return `<header class="topnav"><nav class="wrap navinner">${brand()}
-    <div class="navlinks"><a href="#home" data-scroll="availability">Gym occupancy</a><a href="#home" data-scroll="features">Features</a></div>
-    <div class="navactions"><a class="btn btn-ghost" href="${account?"#dashboard":"#signin"}">${account?"Dashboard":"Sign in"}</a><a class="btn btn-primary" href="${account?"#workouts":"#register"}">${account?"Workouts":"Get started"}</a></div></nav></header>
-    <main class="public-main"><section class="hero wrap" id="availability"><div class="hero-frame"><div class="hero-photo"></div>
-    <div class="hero-text"><div class="eyebrow">Your time. Your training.</div><h1>Train smarter.<br><span>Not crowded.</span></h1><p>Find the right time to hit the gym, organize your workouts and track your fitness journey — all in one place.</p><div class="hero-buttons"><a class="btn btn-primary" href="${account?"#dashboard":"#register"}">${account?"Open your dashboard":"Start your fitness journey"}</a><a class="btn btn-ghost" href="${account?"#workouts":"#signin"}">${account?"Explore workouts":"Sign in"}</a></div></div>
-    <aside class="hero-peek" id="home-occupancy" aria-live="polite">${homePeek()}</aside></div></section>
-    <div class="wrap featurestrip">${[["users","Find a quieter gym","Check current availability and plan your visit."],["workouts","Organize your training","Explore your workout library."],["progress","See your progress","Review your fitness measurements and records."]].map(([i,h,p])=>`<div class="featuremini">${icon(i)}<div><b>${h}</b><p>${p}</p></div></div>`).join("")}</div>
-    <section class="section wrap" id="features"><div class="section-heading"><h2>Built around your fitness routine.</h2><p>Everything you need to stay organized, from your next workout to your personal fitness records.</p></div>
-    <div class="features">${[["users","Gym occupancy","See current gym capacity and available spaces."],["workouts","Workout library","Browse training sessions by difficulty and find your next workout."],["progress","Progress tracking","Review your body measurements and workout scores."],["nutrition","Nutrition tracker","Log meals, protein, fibre and water, and review your daily nutrition."],["membership","Membership","Check your membership type, status and validity."],["profile","Personal profile","View your QuietFit account details."]].map(([i,h,p])=>`<article class="card feature-card"><div class="symbol">${icon(i)}</div><h3>${h}</h3><p>${p}</p></article>`).join("")}</div></section>
-    <section class="wrap"><div class="cta"><div><h2>Make every session count.</h2><p>Your training, your time, your progress.</p></div><a class="btn" href="${account?"#dashboard":"#register"}">${account?"Open dashboard":"Create your account"}</a></div></section></main>
-    <footer class="footer"><div class="wrap">${brand()}<p>QuietFit · Train smarter. Live better.</p></div></footer>`;
+  const account=loggedIn();
+  return `<main class="landing">
+    <section id="availability" class="stage">
+      <header class="bound"><nav aria-label="Main">${brand()}
+        <div class="jump"><a href="#home" data-scroll="home-occupancy">Live occupancy</a><a href="#home" data-scroll="features">Features</a></div>
+        <div class="entry"><a href="${account?"#dashboard":"#signin"}">${account?"Dashboard":"Sign in"}</a>
+        <a class="pill" href="${account?"#training":"#register"}">${account?"Training log":"Get started"} ${icon("diagonal")}</a></div>
+      </nav></header>
+      <div class="pitch bound">
+        <div class="kicker">Gym & training planner</div>
+        <h1>Find your<br><i>quiet hour.</i></h1>
+        <p>Check the crowd before you go. Plan your workout and track every set in one place.</p>
+        <div class="pitch-actions"><a class="pill" href="${account?"#dashboard":"#register"}">${account?"Open dashboard":"Create account"} ${icon("arrow")}</a>
+        <a href="#home" data-scroll="features">Explore features ${icon("down")}</a></div>
+      </div>
+      <aside class="bound floor" id="home-occupancy" aria-label="Gym occupancy">${homePeek()}</aside>
+    </section>
+    <section class="tools-section" id="features"><div class="bound">
+      <div class="kicker">Training tools</div>
+      <h2>From warm-up to recovery.</h2>
+      <div class="tool-list">${highlights.map(([route,title,detail],i)=>`
+        <a href="#${account?route:"signin"}" aria-label="${account?"Open":"Sign in to use"} ${title}">
+          <div><span>0${i+1}</span>${icon(route)}</div><h3>${title} ${icon("diagonal")}</h3><p>${detail}</p>
+        </a>`).join("")}</div>
+      </div></section>
+    <footer class="bound">${brand()}<a href="#home" data-scroll="availability">Back to top ↑</a></footer>
+  </main>`;
 }
+
 function navLinks(active:Page) {
   const groups = [
-    {label:"Training",keys:["dashboard","attendance","workouts","ai"]},
+    {label:"Training",keys:["dashboard","training","attendance","workouts","ai"]},
     {label:"Wellness",keys:["progress","nutrition"]},
     {label:"Account",keys:["membership","profile"]},
   ];
-  return groups.map(g=>`<div class="nav-group"><div class="side-label">${g.label}</div><div class="side-nav">${pages.filter(([key])=>g.keys.includes(key)).map(([key,label])=>`<a class="side-link ${key===active?"active":""}" href="#${key}" ${key===active?'aria-current="page"':""}>${icon(key)}<span>${label}</span>${key===active?'<span class="active-nav-dot" aria-hidden="true"></span>':""}</a>`).join("")}</div></div>`).join("");
+  return groups.map(g=>`<div class="nav-group"><div class="side-label">${g.label}</div><div class="side-nav">${pages.filter(([key])=>g.keys.includes(key)).map(([key,label])=>`<a class="side-link ${key===active?"active":""}" href="#${key}" ${key===active?'aria-current="page"':""}>${icon(key==="training"?"calendar":key)}<span>${label}</span>${key===active?'<span class="active-nav-dot" aria-hidden="true"></span>':""}</a>`).join("")}</div></div>`).join("");
 }
 function shell(active:Page) {
   const user = currentUser();
@@ -275,6 +326,17 @@ function progressHistory(data:Progress[], limit?:number) {
   if (!records.length) return emptyBlock("No progress records yet","Your recorded measurements will appear here.");
   return records.map(r=>`<div class="record-row"><div class="row-main"><div class="tile-icon">${icon("scale")}</div><div><b>${num(r.weight,1)} kg</b><small>${esc(fmtDate(r.recorded_at))} · BMI ${num(r.bmi,1)} · Body fat ${num(r.body_fat,1)}%</small></div></div><span class="tag">Score ${num(r.workout_score)}</span></div>`).join("");
 }
+function firstVisit() {
+  return `<div class="dash-overview dashboard-insights">
+    <section class="card starter">
+      <div class="kicker">Progress tracking</div>
+      <h2>Set your starting point.</h2>
+      <p>Log your first measurement today. Your next entry will show how much has changed.</p>
+      <button class="btn btn-secondary" data-action="open-progress">${icon("plus")} Add measurement</button>
+    </section>
+    ${attendancePanel()}
+  </div>`;
+}
 function dashboard() {
   const latest=latestProgress();
   const current=availability.data;
@@ -284,29 +346,29 @@ function dashboard() {
     ["nutrition","Log your nutrition","Meals, protein and hydration","#nutrition"],
     ["progress","Log measurements","Record your latest progress",""],
   ];
-  return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"Here’s your fitness overview.",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
-    <div class="overview-lead"><section class="dash-banner"><div class="dash-banner-copy"><h2>Train on<br>your terms<span>.</span></h2><p>${esc(occupancyLine)}</p><div class="dash-banner-actions"><a href="#ai" class="btn btn-primary">${icon("calendar")} Plan a session ${icon("chevron")}</a></div></div></section>${occupancyPanel()}</div>
+  return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"Your training overview",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
+    <div class="overview-lead"><section class="dash-banner"><div class="dash-banner-copy"><h2>Your next<br><i>session.</i></h2><p>${esc(occupancyLine)}</p><div class="dash-banner-actions"><a href="#training" class="btn btn-primary">${icon("calendar")} Open training log ${icon("arrow")}</a></div></div></section>${occupancyPanel()}</div>
     <div class="quick-action-grid">${shortcuts.map(([i,h,p,link])=>`${link?`<a href="${link}"`:'<button type="button" data-action="open-progress"'} class="quick-action quick-${i}"><span class="quick-icon">${icon(i)}</span><span class="quick-copy"><strong>${h}</strong><small>${p}</small></span><span class="quick-arrow">${icon("chevron")}</span>${link?"</a>":"</button>"}`).join("")}</div>
-    <div class="dashboard-section-title"><div><h2>Your progress</h2><p>Latest recorded measurements</p></div><a href="#progress" class="text-action">View history ${icon("chevron")}</a></div>
+${!latest && progress.status==="ready" ? firstVisit() : `    <div class="dashboard-section-title"><div><h2>Your progress</h2><p>Latest recorded measurements</p></div><a href="#progress" class="text-action">View history ${icon("chevron")}</a></div>
     <div class="metrics">${metric("scale","Body weight",latest&&latest.weight!=null?num(latest.weight,1)+" kg":"—","Last recorded")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Last recorded")}${metric("target","Body fat",latest&&latest.body_fat!=null?num(latest.body_fat,1)+"%":"—","Last recorded")}${metric("progress","Workout score",latest&&latest.workout_score!=null?num(latest.workout_score)+" / 100":"—","Last recorded")}</div>
     <div class="dash-overview dashboard-insights"><article class="card"><div class="card-head"><div><h3>Weight history</h3><p>Based on your recorded check-ins</p></div><a href="#progress" class="text-action">View progress ${icon("chevron")}</a></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article>${attendancePanel()}</div>
     <div class="dash-lower"><article class="card"><div class="card-head"><div><h3>Workout library</h3><p>Find your next exercise</p></div><a class="text-action" href="#workouts">View all ${icon("chevron")}</a></div>${showResource(workouts,"workouts","refresh-workouts",data=>data.length?data.slice(0,3).map(w=>`<div class="workout-row"><div class="row-main"><div class="tile-icon">${icon("workouts")}</div><div><b>${esc(w.name)}</b><small>${esc(w.difficulty || "Workout")} · ${w.set_count!=null?num(w.set_count)+" sets":num(w.duration_minutes)+" min"}</small></div></div><button class="btn btn-ghost small-btn" data-action="open-workout" data-id="${esc(w.id)}">View ${icon("chevron")}</button></div>`).join(""):emptyBlock("No workouts yet","Available workouts will appear here."))}</article>
-    <article class="card"><div class="card-head"><div><h3>Recent measurements</h3><p>Your recorded progress</p></div><a href="#progress" class="text-action">View history ${icon("chevron")}</a></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d,3))}</article></div>`;
+    <article class="card"><div class="card-head"><div><h3>Recent measurements</h3><p>Your recorded progress</p></div><a href="#progress" class="text-action">View history ${icon("chevron")}</a></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d,3))}</article></div>`}`;
 }
 function workoutCards(all:Workout[]) {
   const list=all.filter(w=>{
     const search=[w.name,w.description,w.difficulty,w.category,w.equipment,w.target_muscles,w.duration_minutes,w.calories_burned].join(" ").toLowerCase();
-    return (!workoutSearch || search.includes(workoutSearch.toLowerCase().trim())) && (workoutFilter==="all" || String(w.difficulty||"").toLowerCase()===workoutFilter);
+    return (!workoutSearch || search.includes(workoutSearch.toLowerCase().trim())) && (workoutFilter==="all" || w.category===workoutFilter || String(w.difficulty||"").toLowerCase()===workoutFilter);
   });
-  if (!list.length) return emptyBlock("No matching workouts","Try a different search or difficulty filter.");
+  if (!list.length) return emptyBlock("No matching workouts","Try a different exercise, muscle group or filter.");
   return `<div class="library-result-heading"><span>${list.length} ${list.length===1?"exercise":"exercises"}</span></div><div class="workout-grid">${list.map(w=>{
     const group=["push","pull","legs","core"].includes(w.category||"")?w.category!:"general";
-    return `<article class="card exercise-card exercise-${group}"><div class="exercise-card-header"><div class="tile-icon">${icon(group==="core"?"target":group==="legs"?"activity":"workouts")}</div><span class="tag">${esc(statusText(w.difficulty||"Workout"))}</span></div><div class="exercise-card-title"><span class="exercise-category">${esc(statusText(group))}</span><h3>${esc(w.name)}</h3>${w.target_muscles?`<span class="exercise-target">${esc(w.target_muscles)}</span>`:""}</div><p>${esc(w.description||"")}</p><div class="workout-meta">${w.set_count!=null&&w.rep_range?`<div>${icon("workouts")} ${num(w.set_count)} sets · ${esc(w.rep_range)}</div>`:`<div>${icon("clock")} ${num(w.duration_minutes)} min</div>`}${w.equipment?`<div>${icon("target")} ${esc(w.equipment)}</div>`:""}</div><button class="btn btn-secondary" data-action="open-workout" data-id="${esc(w.id)}">View exercise ${icon("chevron")}</button></article>`;
+    return `<article class="card exercise-card exercise-${group}"><div class="exercise-card-header"><div class="tile-icon">${icon(group==="core"?"target":group==="legs"?"activity":"workouts")}</div><span class="tag">${esc(statusText(w.difficulty||w.category||"Workout"))}</span></div><div class="exercise-card-title"><span class="exercise-category">${esc(statusText(group))}</span><h3>${esc(w.name)}</h3>${w.target_muscles?`<span class="exercise-target">${esc(w.target_muscles)}</span>`:""}</div><p>${esc(w.description||"")}</p><div class="workout-meta">${w.set_count!=null&&w.rep_range?`<div>${icon("workouts")} ${num(w.set_count)} sets · ${esc(w.rep_range)}</div>`:`<div>${icon("clock")} ${num(w.duration_minutes)} min</div>`}${w.equipment?`<div>${icon("target")} ${esc(w.equipment)}</div>`:""}</div><button class="btn btn-secondary" data-action="open-workout" data-id="${esc(w.id)}">View exercise ${icon("chevron")}</button></article>`;
   }).join("")}</div>`;
 
 }
 function workoutsPage() {
-  const filters = ["all","beginner","intermediate","advanced"];
+  const filters = ["all","push","pull","legs","core",...["beginner","intermediate","advanced"].filter(f=>workouts.data?.some(w=>w.difficulty?.toLowerCase()===f))];
   return intro("Workouts","Choose a muscle group or explore your workout library.",`<button class="btn btn-ghost small-btn" data-action="refresh-workouts">${icon("refresh")} Refresh</button>`) + renderWorkoutViewToggle() + (muscleMode()==="explorer" ? renderMuscleExplorer() : `
     <div class="workout-toolbar"><div class="searchbox">${icon("search")}<input id="workout-search" aria-label="Search workout library" placeholder="Search exercise, muscle or equipment" value="${esc(workoutSearch)}"></div><div class="tabs">${filters.map(f=>`<button class="tab ${workoutFilter===f?"active":""}" data-action="filter" data-value="${f}">${statusText(f)}</button>`).join("")}</div></div>
     <div id="workout-results">${showResource(workouts,"workouts","refresh-workouts",workoutCards)}</div>`);
@@ -315,26 +377,32 @@ function workoutsPage() {
 function progressPage() {
   const latest=latestProgress();
   return intro("Your progress","Record measurements and review your personal history.",`<button class="btn btn-primary" data-action="open-progress">${icon("progress")} Log measurements</button>`) + `
-    <div class="metrics">${metric("scale","Weight",latest?num(latest.weight,1)+" kg":"—","Latest measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest measurement")}${metric("target","Body fat",latest?num(latest.body_fat,1)+"%":"—","Latest measurement")}${metric("progress","Workout score",latest?num(latest.workout_score)+" / 100":"—","Latest score")}</div>
+    <div class="metrics">${metric("scale","Weight",latest?.weight!=null?num(latest.weight,1)+" kg":"—","Latest measurement")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Latest measurement")}${metric("target","Body fat",latest?.body_fat!=null?num(latest.body_fat,1)+"%":"—","Latest measurement")}${metric("progress","Workout score",latest?.workout_score!=null?num(latest.workout_score)+" / 100":"—","Latest score")}</div>
     <article class="card" style="margin-bottom:16px"><div class="card-head"><div><h3>Weight history</h3><p>Latest check-ins</p></div><span class="tag">${latest?esc(fmtDate(latest.recorded_at)):"No records"}</span></div>${showResource(progress,"progress","refresh-progress",weightChart)}</article>
-    <div class="dash-lower"><article class="card"><div class="card-head"><h3>Body measurements</h3></div><div class="record-row"><span class="tiny">Waist</span><strong>${latest?num(latest.waist_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Chest</span><strong>${latest?num(latest.chest_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Last recorded</span><strong>${latest?esc(fmtDate(latest.recorded_at)):"—"}</strong></div></article>
+    <div class="dash-lower"><article class="card"><div class="card-head"><h3>Body measurements</h3></div><div class="record-row"><span class="tiny">Waist</span><strong>${latest?.waist_cm!=null?num(latest.waist_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Chest</span><strong>${latest?.chest_cm!=null?num(latest.chest_cm,1)+" cm":"—"}</strong></div><div class="record-row"><span class="tiny">Last recorded</span><strong>${latest?esc(fmtDate(latest.recorded_at)):"—"}</strong></div></article>
     <article class="card"><div class="card-head"><h3>Check-in history</h3><span class="tag">${progress.data?.length ?? 0} records</span></div>${showResource(progress,"progress","refresh-progress",d=>progressHistory(d))}</article></div>`;
 }
 function membershipPage() {
-  return intro("Membership","Manage and review your membership details.",`<button class="btn btn-ghost small-btn" data-action="refresh-membership">${icon("refresh")} Refresh</button>`) +
+  if (membership.status==="empty") return intro("Membership","Your gym plan")+
+    `<article class="card starter"><div class="kicker">Member account</div><h2>No gym plan linked</h2><p>Ask your gym to link a membership to ${esc(currentUser().email)}. You can still plan and log workouts.</p><a class="btn btn-primary" href="#training">Open training log ${icon("arrow")}</a></article>`;
+  return intro("Membership","Review your gym membership and renewal date.",`<button class="btn btn-ghost small-btn" data-action="refresh-membership">${icon("refresh")} Refresh</button>`) +
     `<article class="card membership-detail-card">${showResource(membership,"membership","refresh-membership",m=>`<div class="card-head"><span class="tag">${esc(statusText(m.status))}</span><div class="tile-icon">${icon("membership")}</div></div><h2 class="plan">${esc(m.membership_type)}</h2><div class="record-row"><span class="tiny">Status</span><b>${esc(statusText(m.status))}</b></div><div class="record-row"><span class="tiny">Start date</span><b>${esc(fmtDate(m.start_date))}</b></div><div class="record-row"><span class="tiny">End date</span><b>${esc(fmtDate(m.end_date))}</b></div>`)}</article>`;
 }
 function profilePage() {
   return intro("Your profile","View your QuietFit account details.",`<button class="btn btn-ghost small-btn" data-action="refresh-profile">${icon("refresh")} Refresh</button>`) + `
     <div class="forms-grid"><article class="card">${showResource(profile,"profile","refresh-profile",u=>`<div class="row-main"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(statusText(u.role||"member"))}</small></div></div><div class="record-row"><span class="tiny">Full name</span><strong>${esc(u.name)}</strong></div><div class="record-row"><span class="tiny">Email address</span><strong>${esc(u.email)}</strong></div><div class="record-row"><span class="tiny">Role</span><span class="tag">${esc(statusText(u.role||"member"))}</span></div>`)}</article>
-    <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
+    <article class="card"><h3>Account</h3><form id="profile-edit" class="auth-fields">
+    <label class="field">Display name<input name="displayName" autocomplete="name" maxlength="100" required value="${esc(currentUser().name)}"></label>
+    <button class="btn btn-primary" type="submit">Save name</button>
+    <p role="status" class="auth-message"></p></form><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
 }
 function renderPage(page:Page) {
-  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:renderNutrition,membership:membershipPage,profile:profilePage};
+  const renderers:Record<Page,()=>string>={dashboard,training:trainingPage,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:renderNutrition,membership:membershipPage,profile:profilePage};
   return renderers[page]();
 }
 function startLoads(route:string) {
-  if (route==="home") void loadAvailability();
+  if (route==="training") stopTraining=initTraining(authLost);
+  if (route==="home") void loadAvailability(true);
   if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); void loadAttendance(); }
   if (route==="attendance") { void loadAvailability(); void loadAttendance(); }
   if (route==="workouts") void loadWorkouts();
@@ -349,13 +417,14 @@ function render() {
   if (isPage(route) && !loggedIn()) { route="signin"; history.replaceState(null,"","#signin"); }
   if ((route==="signin"||route==="register") && loggedIn()) { route="dashboard"; history.replaceState(null,"","#dashboard"); }
   if (!isPage(route)&&!["home","signin","register"].includes(route)) route="home";
+  stopTraining?.();
+  stopTraining=undefined;
   if(activeRoute==="ai")stopPose();
   if(activeRoute==="nutrition")stopNutrition();
   activeRoute=route;
   document.title = route==="home"?"QuietFit — Train smarter.": `${pages.find(([key])=>key===route)?.[1] || (route==="register"?"Create account":"Sign in")} | QuietFit`;
-  clearInterval(timer);
   activeWorkout=null;
-  startedAt=null;
+
   if (route==="signin"||route==="register") showLogin(route==="register");
   else if (isPage(route)) app.innerHTML=shell(route);
   else app.innerHTML=home();
@@ -367,27 +436,26 @@ function refreshWorkoutCards() {
 }
 function closeWorkout() {
   document.querySelector<HTMLDialogElement>("#workout-dialog")?.close();
-  clearInterval(timer);
-  startedAt=null; activeWorkout=null;
+   activeWorkout=null;
 }
 function renderWorkoutDetail(workout:Workout) {
   const detail=document.querySelector("#workout-detail");
   if (!detail) return;
-  detail.innerHTML=`<div class="between"><span class="tag">${esc(statusText(workout.difficulty||"Workout"))}</span><button class="btn btn-ghost small-btn" aria-label="Close workout" data-action="close-workout">${icon("close")}</button></div><div class="tile-icon detail-icon">${icon("workouts")}</div><h2>${esc(workout.name)}</h2><p class="detail-description">${esc(workout.description||"")}</p><div class="detail-stats"><div><small>Duration</small><strong>${num(workout.duration_minutes)} min</strong></div><div><small>Estimated calories</small><strong>${num(workout.calories_burned)} kcal</strong></div></div>
-    ${startedAt===null?`<button class="btn btn-primary" data-action="begin-workout">Begin workout</button>`:`<div class="session-clock" id="session-clock">00:00</div><p class="tiny">Session timer runs locally in this tab. It does not create a backend workout record.</p><button class="btn btn-primary" data-action="finish-workout">Finish workout</button>`}`;
+  detail.innerHTML=`<div class="between"><span class="tag">${esc(statusText(workout.difficulty||workout.category||"Workout"))}</span><button class="btn btn-ghost small-btn" aria-label="Close workout" data-action="close-workout">${icon("close")}</button></div><div class="tile-icon detail-icon">${icon("workouts")}</div><h2>${esc(workout.name)}</h2><p class="detail-description">${esc(workout.description||"")}</p><div class="detail-stats">${workout.set_count!=null ? `<div><small>Sets × reps</small><strong>${num(workout.set_count)} × ${esc(workout.rep_range)}</strong></div><div><small>Equipment</small><strong>${esc(workout.equipment)}</strong></div>` : `<div><small>Duration</small><strong>${num(workout.duration_minutes)} min</strong></div><div><small>Estimated calories</small><strong>${num(workout.calories_burned)} kcal</strong></div>`}</div>
+    <button class="btn btn-primary" data-action="begin-workout">Open in training log</button>`;
 }
 function openWorkout(id:number) {
   const workout=workouts.data?.find(w=>w.id===id);
   const dialog=document.querySelector<HTMLDialogElement>("#workout-dialog");
   if (!workout||!dialog) return;
-  activeWorkout=workout; startedAt=null; renderWorkoutDetail(workout);
+  activeWorkout=workout;  renderWorkoutDetail(workout);
   dialog.showModal();
-  dialog.addEventListener("close",()=>{ clearInterval(timer); startedAt=null; activeWorkout=null; },{once:true});
+  dialog.addEventListener("close",()=>{  activeWorkout=null; },{once:true});
 }
 document.addEventListener("click", e=>{
   const target=e.target as HTMLElement;
   const scroll=target.closest<HTMLElement>("[data-scroll]");
-  if(scroll){e.preventDefault();document.getElementById(scroll.dataset.scroll||"")?.scrollIntoView({behavior:"smooth"});return;}
+  if(scroll){e.preventDefault();document.getElementById(scroll.dataset.scroll||"")?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});return;}
   const button=target.closest<HTMLElement>("[data-action]");
   if (!button) return;
   const action=button.dataset.action;
@@ -413,8 +481,8 @@ document.addEventListener("click", e=>{
     case "open-workout":openWorkout(Number(button.dataset.id));break;
     case "close-workout":closeWorkout();break;
     case "begin-workout":
-      if(activeWorkout){startedAt=Date.now();renderWorkoutDetail(activeWorkout);timer=setInterval(()=>{ const s=Math.floor((Date.now()-(startedAt||Date.now()))/1000);const clock=document.querySelector("#session-clock");if(clock)clock.textContent=`${Math.floor(s/60).toString().padStart(2,"0")}:${(s%60).toString().padStart(2,"0")}`; },1000);}break;
-    case "finish-workout":closeWorkout();toast("Workout session ended.");break;
+      if(activeWorkout){prefillWorkout(activeWorkout.name);closeWorkout();location.hash="training";}
+      break;
   }
 });
 document.addEventListener("input",e=>{
@@ -423,6 +491,11 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("submit",e=>{
   const form=e.target as HTMLFormElement;
+  if(form.id==="profile-edit"){
+    e.preventDefault();
+    void saveName(form);
+    return;
+  }
   if(form.id==="measurement-form"){
     e.preventDefault();
     void saveMeasurements(form);
@@ -430,6 +503,23 @@ document.addEventListener("submit",e=>{
   }
   if(form.id==="global-search"){e.preventDefault();workoutSearch=String(new FormData(form).get("search")||"");workoutFilter="all";setMuscleMode("library");if(activeRoute==="workouts")refreshContent();else location.hash="workouts";}
 });
+async function saveName(form:HTMLFormElement){
+  const name=String(new FormData(form).get("displayName")||"").trim();
+  const message=form.querySelector<HTMLElement>('[role="status"]')!;
+  const button=form.querySelector("button")!;
+  if(!name){message.textContent="Enter a display name.";return;}
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+    await api("/users/profile",{method:"PATCH",body:JSON.stringify({name})},true);
+    await loadProfile(true);
+    if(activeRoute==="profile")app.innerHTML=shell("profile");
+    toast("Display name updated.");
+  }catch(error){
+    if(error instanceof ApiError && error.status===401){authLost();return;}
+    message.textContent=error instanceof Error?error.message:"Could not save your name.";
+  }finally{button.disabled=false;}
+}
 async function saveMeasurements(form:HTMLFormElement) {
   const button=form.querySelector<HTMLButtonElement>("#save-measurement")!;
   const message=form.querySelector<HTMLElement>("#measurement-message")!;

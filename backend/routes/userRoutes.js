@@ -39,4 +39,11 @@ router.get("/profile", protect, async (req, res) => {
     }
 });
 
+router.patch("/profile", protect, async (req,res)=>{
+    const name=typeof req.body?.name==="string" ? req.body.name.trim() : "";
+    if (!name || name.length>100) return res.status(400).json({message:"Enter a name of up to 100 characters."});
+    await db.promise().query("UPDATE users SET name = ? WHERE id = ?",[name,req.user.id]);
+    res.json({name});
+});
+
 module.exports = router;
