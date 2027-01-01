@@ -5,16 +5,16 @@ export function showLogin(register = false) {
   const app = document.querySelector<HTMLDivElement>("#app")!;
   app.innerHTML = `<main class="auth-shell">
     <aside class="auth-visual">${brand()}<div>
-      <h2>Better habits.<br><span>Stronger you.</span></h2>
-      <p>Find the right time to train and keep every session moving forward.</p>
+      <h2>Your next session<br><span>starts here.</span></h2>
+      <p>Check gym capacity, choose your workout and keep your training history together.</p>
     </div></aside>
     <section class="auth-content"><div class="auth-box">
-      <a class="backtop" href="#home">Back to home</a>
+      <a class="backtop" href="#home">← Back to home</a>
       <h1>${register ? "Create your account." : "Welcome back."}</h1>
-      <p>${register ? "Start your QuietFit fitness journey." : "Sign in to continue your QuietFit journey."}</p>
+      <p>${register ? "Save your workouts, meals and measurements." : "Sign in to view your dashboard and recent activity."}</p>
       <form id="authForm" class="auth-fields">
         ${register ? '<label class="field">Full name<input name="name" id="name" type="text" autocomplete="name" required maxlength="100" placeholder="Your name"></label>' : ""}
-        <label class="field">Email address<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label class="field">Email address<input id="email" name="email" type="email" autocapitalize="none" spellcheck="false" autocomplete="email" required placeholder="you@example.com"></label>
         <label class="field">Password<div class="password-field"><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" required placeholder="Enter your password"><button id="passwordToggle" class="password-toggle" type="button" aria-label="Show password">${icon("eye")}</button></div></label>
         <button class="btn btn-primary" type="submit" id="authButton">${register ? "Create account" : "Sign in"}</button>
         <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
@@ -31,6 +31,7 @@ export function showLogin(register = false) {
     const showing = password.type === "text";
     password.type = showing ? "password" : "text";
     toggle.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+    toggle.classList.toggle("revealed", !showing);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

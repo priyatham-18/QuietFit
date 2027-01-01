@@ -81,6 +81,7 @@ app.use("/api/membership", membershipRoutes);
 app.use("/api/trainers", trainerRoutes);
 
 app.use("/api/progress", progressRoutes);
+app.use("/api/training", require("./routes/trainingRoutes"));
 
 app.use("/api/ai/lab", aiLabRoutes);
 app.use("/api/ai", aiRoutes);
