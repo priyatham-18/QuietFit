@@ -7,6 +7,7 @@ import { showLogin } from "./login";
 import { api, ApiError, clearSession, getCachedUser, getToken, type User } from "./api";
 import { brand, icon, esc, fmtDate, numberValue as num } from "./ui";
 import "./premium.css";
+import { trainingPage, initTraining, prefillWorkout } from "./training";
 
 type Availability = { maxCapacity: number; currentOccupancy: number; availableSpots: number; occupancyPercentage: number; status: string };
 type Workout = { id: number; name: string; description?: string; difficulty?: string; duration_minutes?: number; calories_burned?: number; category?: string; set_count?: number; rep_range?: string; equipment?: string; target_muscles?: string };
@@ -25,15 +26,14 @@ const membership = resource<Membership>();
 const profile = resource<User>();
 const app = document.querySelector<HTMLDivElement>("#app")!;
 const pages = [
-  ["dashboard","Overview"], ["attendance","Gym visits"], ["workouts","Workouts"], ["ai","AI Studio"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
+  ["dashboard","Overview"], ["training","Training log"], ["attendance","Gym visits"], ["workouts","Workouts"], ["ai","AI Studio"], ["progress","Progress"], ["nutrition","Nutrition"], ["membership","Membership"], ["profile","Profile"],
 ] as const;
 type Page = typeof pages[number][0];
 let activeRoute = "";
 let workoutFilter = "all";
 let workoutSearch = "";
 let activeWorkout: Workout | null = null;
-let startedAt: number | null = null;
-let timer: ReturnType<typeof setInterval> | undefined;
+let stopTraining: (()=>void) | undefined;
 let updatedAt: Date | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -79,7 +79,7 @@ function refreshContent() {
       peek.innerHTML = homePeek();
       if (restoreFocus) peek.querySelector("button")?.focus({preventScroll:true});
     }
-  } else if (isPage(activeRoute) && activeRoute!=="ai" && activeRoute!=="nutrition") {
+  } else if (isPage(activeRoute) && activeRoute!=="training" && activeRoute!=="ai" && activeRoute!=="nutrition") {
     const region = document.querySelector<HTMLElement>("#page-body");
     if (region && !(activeRoute==="workouts" && muscleMode()==="explorer" && region.querySelector("#muscle-explorer"))) region.innerHTML = renderPage(activeRoute);
     const sidebarName = document.querySelector("#sidebar-name");
@@ -212,11 +212,11 @@ function home() {
 }
 function navLinks(active:Page) {
   const groups = [
-    {label:"Training",keys:["dashboard","attendance","workouts","ai"]},
+    {label:"Training",keys:["dashboard","training","attendance","workouts","ai"]},
     {label:"Wellness",keys:["progress","nutrition"]},
     {label:"Account",keys:["membership","profile"]},
   ];
-  return groups.map(g=>`<div class="nav-group"><div class="side-label">${g.label}</div><div class="side-nav">${pages.filter(([key])=>g.keys.includes(key)).map(([key,label])=>`<a class="side-link ${key===active?"active":""}" href="#${key}" ${key===active?'aria-current="page"':""}>${icon(key)}<span>${label}</span>${key===active?'<span class="active-nav-dot" aria-hidden="true"></span>':""}</a>`).join("")}</div></div>`).join("");
+  return groups.map(g=>`<div class="nav-group"><div class="side-label">${g.label}</div><div class="side-nav">${pages.filter(([key])=>g.keys.includes(key)).map(([key,label])=>`<a class="side-link ${key===active?"active":""}" href="#${key}" ${key===active?'aria-current="page"':""}>${icon(key==="training"?"calendar":key)}<span>${label}</span>${key===active?'<span class="active-nav-dot" aria-hidden="true"></span>':""}</a>`).join("")}</div></div>`).join("");
 }
 function shell(active:Page) {
   const user = currentUser();
@@ -325,7 +325,7 @@ function dashboard() {
     ["progress","Log measurements","Record your latest progress",""],
   ];
   return intro(`Welcome, ${currentUser().name.split(" ")[0] || "Member"}.`,"Here’s your fitness overview.",`<div class="datebox">${icon("calendar")} ${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"long"})}</div>`) + `
-    <div class="overview-lead"><section class="dash-banner"><div class="dash-banner-copy"><h2>Train on<br>your terms<span>.</span></h2><p>${esc(occupancyLine)}</p><div class="dash-banner-actions"><a href="#ai" class="btn btn-primary">${icon("calendar")} Plan a session ${icon("chevron")}</a></div></div></section>${occupancyPanel()}</div>
+    <div class="overview-lead"><section class="dash-banner"><div class="dash-banner-copy"><h2>Plan your week<span>.</span><br>Track every set<span>.</span></h2><p>${esc(occupancyLine)}</p><div class="dash-banner-actions"><a href="#training" class="btn btn-primary">${icon("calendar")} Training log ${icon("chevron")}</a></div></div></section>${occupancyPanel()}</div>
     <div class="quick-action-grid">${shortcuts.map(([i,h,p,link])=>`${link?`<a href="${link}"`:'<button type="button" data-action="open-progress"'} class="quick-action quick-${i}"><span class="quick-icon">${icon(i)}</span><span class="quick-copy"><strong>${h}</strong><small>${p}</small></span><span class="quick-arrow">${icon("chevron")}</span>${link?"</a>":"</button>"}`).join("")}</div>
     <div class="dashboard-section-title"><div><h2>Your progress</h2><p>Latest recorded measurements</p></div><a href="#progress" class="text-action">View history ${icon("chevron")}</a></div>
     <div class="metrics">${metric("scale","Body weight",latest&&latest.weight!=null?num(latest.weight,1)+" kg":"—","Last recorded")}${metric("activity","BMI",latest?num(latest.bmi,1):"—","Last recorded")}${metric("target","Body fat",latest&&latest.body_fat!=null?num(latest.body_fat,1)+"%":"—","Last recorded")}${metric("progress","Workout score",latest&&latest.workout_score!=null?num(latest.workout_score)+" / 100":"—","Last recorded")}</div>
@@ -370,10 +370,11 @@ function profilePage() {
     <article class="card"><h3>Account</h3><p class="tiny account-copy">Sign out of your QuietFit session on this device.</p><button class="btn btn-ghost" data-action="logout">${icon("logout")} Sign out</button></article></div>`;
 }
 function renderPage(page:Page) {
-  const renderers:Record<Page,()=>string>={dashboard,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:renderNutrition,membership:membershipPage,profile:profilePage};
+  const renderers:Record<Page,()=>string>={dashboard,training:trainingPage,attendance:attendancePage,workouts:workoutsPage,ai:renderAILab,progress:progressPage,nutrition:renderNutrition,membership:membershipPage,profile:profilePage};
   return renderers[page]();
 }
 function startLoads(route:string) {
+  if (route==="training") stopTraining=initTraining(authLost);
   if (route==="home") void loadAvailability(true);
   if (route==="dashboard") { void loadAvailability(); void loadProgress(); void loadWorkouts(); void loadProfile(); void loadAttendance(); }
   if (route==="attendance") { void loadAvailability(); void loadAttendance(); }
@@ -389,13 +390,14 @@ function render() {
   if (isPage(route) && !loggedIn()) { route="signin"; history.replaceState(null,"","#signin"); }
   if ((route==="signin"||route==="register") && loggedIn()) { route="dashboard"; history.replaceState(null,"","#dashboard"); }
   if (!isPage(route)&&!["home","signin","register"].includes(route)) route="home";
+  stopTraining?.();
+  stopTraining=undefined;
   if(activeRoute==="ai")stopPose();
   if(activeRoute==="nutrition")stopNutrition();
   activeRoute=route;
   document.title = route==="home"?"QuietFit — Train smarter.": `${pages.find(([key])=>key===route)?.[1] || (route==="register"?"Create account":"Sign in")} | QuietFit`;
-  clearInterval(timer);
   activeWorkout=null;
-  startedAt=null;
+  
   if (route==="signin"||route==="register") showLogin(route==="register");
   else if (isPage(route)) app.innerHTML=shell(route);
   else app.innerHTML=home();
@@ -407,22 +409,21 @@ function refreshWorkoutCards() {
 }
 function closeWorkout() {
   document.querySelector<HTMLDialogElement>("#workout-dialog")?.close();
-  clearInterval(timer);
-  startedAt=null; activeWorkout=null;
+   activeWorkout=null;
 }
 function renderWorkoutDetail(workout:Workout) {
   const detail=document.querySelector("#workout-detail");
   if (!detail) return;
   detail.innerHTML=`<div class="between"><span class="tag">${esc(statusText(workout.difficulty||"Workout"))}</span><button class="btn btn-ghost small-btn" aria-label="Close workout" data-action="close-workout">${icon("close")}</button></div><div class="tile-icon detail-icon">${icon("workouts")}</div><h2>${esc(workout.name)}</h2><p class="detail-description">${esc(workout.description||"")}</p><div class="detail-stats"><div><small>Duration</small><strong>${num(workout.duration_minutes)} min</strong></div><div><small>Estimated calories</small><strong>${num(workout.calories_burned)} kcal</strong></div></div>
-    ${startedAt===null?`<button class="btn btn-primary" data-action="begin-workout">Begin workout</button>`:`<div class="session-clock" id="session-clock">00:00</div><p class="tiny">Session timer runs locally in this tab. It does not create a backend workout record.</p><button class="btn btn-primary" data-action="finish-workout">Finish workout</button>`}`;
+    <button class="btn btn-primary" data-action="begin-workout">Open in training log</button>`;
 }
 function openWorkout(id:number) {
   const workout=workouts.data?.find(w=>w.id===id);
   const dialog=document.querySelector<HTMLDialogElement>("#workout-dialog");
   if (!workout||!dialog) return;
-  activeWorkout=workout; startedAt=null; renderWorkoutDetail(workout);
+  activeWorkout=workout;  renderWorkoutDetail(workout);
   dialog.showModal();
-  dialog.addEventListener("close",()=>{ clearInterval(timer); startedAt=null; activeWorkout=null; },{once:true});
+  dialog.addEventListener("close",()=>{  activeWorkout=null; },{once:true});
 }
 document.addEventListener("click", e=>{
   const target=e.target as HTMLElement;
@@ -453,8 +454,8 @@ document.addEventListener("click", e=>{
     case "open-workout":openWorkout(Number(button.dataset.id));break;
     case "close-workout":closeWorkout();break;
     case "begin-workout":
-      if(activeWorkout){startedAt=Date.now();renderWorkoutDetail(activeWorkout);timer=setInterval(()=>{ const s=Math.floor((Date.now()-(startedAt||Date.now()))/1000);const clock=document.querySelector("#session-clock");if(clock)clock.textContent=`${Math.floor(s/60).toString().padStart(2,"0")}:${(s%60).toString().padStart(2,"0")}`; },1000);}break;
-    case "finish-workout":closeWorkout();toast("Workout session ended.");break;
+      if(activeWorkout){prefillWorkout(activeWorkout.name);closeWorkout();location.hash="training";}
+      break;
   }
 });
 document.addEventListener("input",e=>{
